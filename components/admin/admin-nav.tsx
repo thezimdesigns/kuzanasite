@@ -250,7 +250,7 @@ export function AdminNav({ items, user, collapsed: initialCollapsed = false }: {
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-orange font-heading text-lg font-extrabold" aria-hidden>
                 K
               </span>
-              <span className={cn("font-heading text-lg font-extrabold whitespace-nowrap", fade)}>KUZANA Admin</span>
+              <span className={cn("truncate font-heading text-base font-extrabold whitespace-nowrap", fade)}>KUZANA Admin</span>
             </Link>
             <button
               type="button"
