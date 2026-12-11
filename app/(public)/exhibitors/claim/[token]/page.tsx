@@ -3,7 +3,7 @@ import { Link2Off } from "lucide-react";
 import { findValidClaim } from "@/lib/claim";
 import { db } from "@/lib/db";
 import { ExhibitorClaimForm } from "@/components/public/exhibitor-claim-form";
-import { Card, PageHeader, Section } from "@/components/ui";
+import { ButtonLink, Card, PageHeader, Section } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Complete your exhibitor profile",
@@ -22,7 +22,10 @@ export default async function ClaimPage({ params }: PageProps<"/exhibitors/claim
           <Card className="mx-auto max-w-lg p-6 text-center">
             <Link2Off className="mx-auto mb-3 size-12 text-muted" />
             <p className="font-heading text-lg font-bold">This link has expired or is not valid</p>
-            <p className="mt-2 text-muted">Please contact the KUZANA team for a new completion link.</p>
+            <p className="mt-2 text-muted">Links work for 14 days. Enter the email you registered with and we&apos;ll send you a new one.</p>
+            <ButtonLink href="/exhibitors/access" className="mt-5">
+              Email me a new link
+            </ButtonLink>
           </Card>
         </Section>
       </>

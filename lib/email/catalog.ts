@@ -15,6 +15,7 @@ export type EmailKind =
   | "confirm.story"
   | "confirm.enquiry"
   | "exhibitor.enquiries"
+  | "exhibitor.access"
   | "broadcast"
   | "test";
 
@@ -117,6 +118,20 @@ export const EMAILS: EmailDef[] = [
     audience: "exhibitor",
     description: "The digest staff send from Enquiries. Switching it off stops the Send button from emailing.",
     toggle: true,
+  },
+  {
+    kind: "exhibitor.access",
+    label: "Exhibitor profile link",
+    audience: "exhibitor",
+    description: "Sent when an exhibitor asks for a link to edit their profile, by entering the email they registered with. It can't be switched off, because exhibitors rely on it to sign in.",
+    editable: true,
+    placeholders: { name: "Contact person", exhibitor: "Organisation name", link: "The profile link", days: "Days the link lasts" },
+    defaults: {
+      subject: "Your link to edit {exhibitor} on KUZANA SCEEZ",
+      title: "Edit your exhibitor profile",
+      body: "Hello {name},\n\nHere is your link to update the profile of {exhibitor}: your details, logo and stand photos. It works for {days} days and needs no password.\n\n{link}\n\nIf you didn't ask for this, you can ignore this email. Nothing changes until someone uses the link.\n\nThe KUZANA team",
+      ctaLabel: "Edit my profile",
+    },
   },
   {
     kind: "broadcast",

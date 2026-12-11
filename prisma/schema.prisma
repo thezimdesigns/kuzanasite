@@ -499,6 +499,7 @@ model Exhibitor {
 
   media       ExhibitorMedia[]
   claimTokens ExhibitorClaimToken[]
+  changes     ExhibitorChange[]
   ratings     Rating[]
   stalls      FloorPlanStall[]
   enquiries   ExhibitorEnquiry[]
@@ -536,8 +537,30 @@ model ExhibitorClaimToken {
   expiresAt   DateTime
   usedAt      DateTime?
   revokedAt   DateTime?
+  /// Staff member who made the link. Empty when the exhibitor asked for it by email.
   createdById String?
+  /// The address the link was emailed to, when the exhibitor asked for it themselves.
+  sentTo      String?
   createdAt   DateTime  @default(now())
+}
+
+/// What changed on an exhibitor profile, field by field, and who changed it.
+model ExhibitorChange {
+  id          String    @id @default(cuid())
+  exhibitorId String
+  exhibitor   Exhibitor @relation(fields: [exhibitorId], references: [id], onDelete: Cascade)
+  /// EXHIBITOR (through an access link) or STAFF.
+  by          String
+  /// Staff user id, or the access link's id for exhibitor changes.
+  actorId     String?
+  /// Readable name: the staff member, or the email the access link was sent to.
+  actorLabel  String?
+  ip          String?
+  /// [{ field, label, from, to }]
+  changes     Json
+  createdAt   DateTime  @default(now())
+
+  @@index([exhibitorId, createdAt])
 }
 
 // ---------------------------------------------------------------------------

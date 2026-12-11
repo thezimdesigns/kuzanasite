@@ -26,6 +26,7 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
         media: { orderBy: { sortOrder: "asc" } },
         claimTokens: { orderBy: { createdAt: "desc" }, take: 5 },
         years: { select: { id: true } },
+        changes: { orderBy: { createdAt: "desc" }, take: 40 },
       },
     }),
     db.exhibitorCategory.findMany({
@@ -36,6 +37,7 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
   ]);
   if (!x) notFound();
   const photos = x.media.filter((m) => m.mimeType.startsWith("image/"));
+  const sectorName = (id: string) => sectors.find((s) => s.id === id)?.name ?? id;
   const activeLinks = x.claimTokens.filter((t) => !t.revokedAt && t.expiresAt > new Date());
 
   return (
@@ -78,12 +80,18 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
           <div className="mt-5 border-t border-line pt-4">
             <h3 className="mb-2 font-semibold">Request more information</h3>
             <p className="mb-3 text-sm text-muted">
-              Creates a private link (valid 14 days) the exhibitor can use to complete their profile without an account. Send it by WhatsApp, SMS or email.
+              Creates a private link (valid 14 days) the exhibitor can use to complete their profile without an account. Send it by WhatsApp, SMS or email. Exhibitors
+              with an email on their profile can also get a link themselves at{" "}
+              <Link href="/exhibitors/access" className="font-semibold text-green-800 underline" target="_blank">
+                /exhibitors/access
+              </Link>
+              .
             </p>
             <CompletionLink exhibitorId={x.id} phone={x.whatsapp ?? x.phone} name={x.contactName} />
             {activeLinks.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">
-                {activeLinks.length} active link(s), last created {formatDay(activeLinks[0].createdAt)}
+                {activeLinks.length} active link(s), last {activeLinks[0].createdById ? "created by staff" : `emailed to the exhibitor at ${activeLinks[0].sentTo}`} on{" "}
+                {formatDay(activeLinks[0].createdAt)}
                 {activeLinks[0].usedAt && ` · used ${formatDay(activeLinks[0].usedAt)}`}
                 <ActionButton action={revokeCompletionLinks.bind(null, x.id)} variant="ghost" confirm="Revoke all completion links for this exhibitor?">
                   Revoke links
@@ -173,6 +181,39 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
         }}
       />
 
+      <Panel title="Change history" className="mt-6">
+        {x.changes.length === 0 ? (
+          <p className="text-sm text-muted">No changes recorded yet. Edits by staff and by the exhibitor through their link are listed here.</p>
+        ) : (
+          <ol className="space-y-4">
+            {x.changes.map((c) => (
+              <li key={c.id} className="rounded-[var(--radius-control)] border border-line p-3">
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                  <Badge tone={c.by === "EXHIBITOR" ? "orange" : "green"}>{c.by === "EXHIBITOR" ? "Exhibitor" : "Staff"}</Badge>
+                  <span className="font-semibold">{c.actorLabel ?? "Unknown"}</span>
+                  <span className="text-muted">
+                    {formatDay(c.createdAt)} {formatTime(c.createdAt)}
+                    {c.ip && ` · IP ${c.ip}`}
+                  </span>
+                </div>
+                <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[10rem_1fr]">
+                  {(c.changes as { field: string; label: string; from: string; to: string }[]).map((f) => (
+                    <div key={f.field} className="contents">
+                      <dt className="font-semibold text-muted">{f.label}</dt>
+                      <dd className="min-w-0 break-words">
+                        {f.from && <span className="text-muted line-through decoration-1">{shown(f.field, f.from, sectorName)}</span>}
+                        {f.from && f.to && <span className="mx-1.5 text-muted">→</span>}
+                        <span>{f.to ? shown(f.field, f.to, sectorName) : <em className="text-muted">removed</em>}</span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
+
       {editable && (
         <div className="mt-8 border-t border-line pt-6">
           <ActionButton action={deleteExhibitor.bind(null, x.id)} variant="danger" confirm={`Permanently delete ${x.name} and all its files?`}>
@@ -182,4 +223,12 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
       )}
     </AdminPage>
   );
+}
+
+/** Readable value for the change log: sector names, status labels, short text. */
+function shown(field: string, value: string, sectorName: (id: string) => string) {
+  if (field === "categoryId") return sectorName(value);
+  if (field === "status") return EXHIBITOR_STATUS_LABELS[value as keyof typeof EXHIBITOR_STATUS_LABELS] ?? value;
+  if (field === "logoKey") return "new logo";
+  return value.length > 240 ? `${value.slice(0, 240)}…` : value;
 }

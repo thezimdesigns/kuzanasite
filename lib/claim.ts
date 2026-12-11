@@ -6,13 +6,14 @@ import { db } from "@/lib/db";
 const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const hash = (code: string) => createHash("sha256").update(code.trim().toUpperCase()).digest("hex");
 
-/** Creates a completion code for an exhibitor. Only the hash is stored. */
-export async function createClaimToken(exhibitorId: string, createdById: string, days = 14) {
+/** Creates a completion code for an exhibitor. Only the hash is stored. With no staff member, the exhibitor asked for it by email (sentTo). */
+export async function createClaimToken(exhibitorId: string, createdById: string | null, days = 14, sentTo?: string) {
   const code = Array.from({ length: 10 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
   await db.exhibitorClaimToken.create({
     data: {
       exhibitorId,
       createdById,
+      sentTo,
       tokenHash: hash(code),
       expiresAt: new Date(Date.now() + days * 86_400_000),
     },

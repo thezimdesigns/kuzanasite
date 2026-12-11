@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { findValidClaim } from "@/lib/claim";
+import { createClaimToken, findValidClaim } from "@/lib/claim";
+import { diffExhibitor, logExhibitorChange } from "@/lib/exhibitor-changes";
 import { db } from "@/lib/db";
 import { getSiteState, requireCurrentEdition } from "@/lib/edition";
 import { exhibitorCodeValid } from "@/lib/exhibitor-access";
@@ -22,6 +23,7 @@ import {
 import { qaAutoApprove, voterId } from "@/lib/qa";
 import { rateLimit } from "@/lib/rate-limit";
 import { verifyRecaptcha } from "@/lib/recaptcha";
+import { siteUrl } from "@/lib/site";
 import { uniqueSlug } from "@/lib/slug";
 import { confirmToSender, notifyTeam } from "@/lib/email/notify";
 
@@ -345,26 +347,34 @@ export async function completeExhibitorProfile(_: FormState, fd: FormData): Prom
   const validCategory = categoryId && (await db.exhibitorCategory.findUnique({ where: { id: categoryId } }));
   const logo = media.find((m) => m.kind === "LOGO");
   const startOrder = claim.exhibitor.media.length;
+  const fields = {
+    ...data,
+    // Clear optional fields the exhibitor emptied.
+    email: data.email ?? null,
+    website: data.website ?? null,
+    facebook: data.facebook ?? null,
+    instagram: data.instagram ?? null,
+    linkedin: data.linkedin ?? null,
+    tiktok: data.tiktok ?? null,
+    ...(validCategory && { categoryId }),
+    consent,
+    ...(logo && { logoKey: logo.key }),
+    ...(claim.exhibitor.status === "NEEDS_INFORMATION" && {
+      status: "PENDING" as const,
+    }),
+  };
+  const changes = diffExhibitor(claim.exhibitor, fields);
+  if (media.length) {
+    const added = media.filter((m) => m.kind !== "LOGO").length;
+    if (added) changes.push({ field: "media", label: "Photos and files", from: "", to: `${added} added` });
+  }
 
   await db.$transaction([
     db.exhibitor.update({
       where: { id: claim.exhibitorId },
       data: {
-        ...data,
-        // Clear optional fields the exhibitor emptied.
-        email: data.email ?? null,
-        website: data.website ?? null,
-        facebook: data.facebook ?? null,
-        instagram: data.instagram ?? null,
-        linkedin: data.linkedin ?? null,
-        tiktok: data.tiktok ?? null,
-        ...(validCategory && { categoryId }),
-        consent,
+        ...fields,
         consentAt: new Date(),
-        ...(logo && { logoKey: logo.key }),
-        ...(claim.exhibitor.status === "NEEDS_INFORMATION" && {
-          status: "PENDING" as const,
-        }),
         reviewNotes: [claim.exhibitor.reviewNotes, `Updated by exhibitor via completion link (${new Date().toISOString().slice(0, 16)})`]
           .filter(Boolean)
           .join("\n"),
@@ -378,10 +388,64 @@ export async function completeExhibitorProfile(_: FormState, fd: FormData): Prom
       data: { usedAt: claim.usedAt ?? new Date() },
     }),
   ]);
+  await logExhibitorChange({
+    exhibitorId: claim.exhibitorId,
+    by: "EXHIBITOR",
+    actorId: claim.id,
+    actorLabel: claim.sentTo ?? "Link from staff",
+    changes,
+  });
   return {
     ok: true,
     message: "Thank you. Your exhibitor profile has been updated.",
   };
+}
+
+// ---------------------------------------------------------------------------
+// Exhibitors ask for their own profile link by email
+// ---------------------------------------------------------------------------
+
+const ACCESS_LINK_DAYS = 14;
+
+/**
+ * Emails a 14-day profile link to every exhibitor registered with this address.
+ * The reply is the same whether or not the address is known, so the form
+ * can't be used to find out who exhibits. The link only ever goes to the
+ * address on the exhibitor's record, never to a typed-in one.
+ */
+export async function requestExhibitorAccess(_: FormState, fd: FormData): Promise<FormState> {
+  const blocked = await guard(fd, "exhibitor-access", 5, 3600);
+  if (blocked) return blocked;
+  const parsed = z.object({ email: optionalEmail }).safeParse({ email: fd.get("email") });
+  if (!parsed.success) return invalid(parsed.error, fd);
+  const email = parsed.data.email;
+  if (!email) return { ok: false, message: "Enter the email address you registered with.", errors: { email: "Enter your email address." }, values: stringValues(fd) };
+
+  const done: FormState = {
+    ok: true,
+    message: email,
+  };
+  const exhibitors = await db.exhibitor.findMany({
+    where: { email: { equals: email, mode: "insensitive" }, status: { not: "REJECTED" } },
+    select: { id: true, name: true, contactName: true, email: true },
+    take: 5,
+  });
+  for (const x of exhibitors) {
+    // One emailed link per profile every 10 minutes, so the form can't flood an inbox.
+    const recent = await db.exhibitorClaimToken.count({
+      where: { exhibitorId: x.id, createdById: null, createdAt: { gt: new Date(Date.now() - 10 * 60_000) } },
+    });
+    if (recent) continue;
+    const code = await createClaimToken(x.id, null, ACCESS_LINK_DAYS, x.email!);
+    const path = `/exhibitors/claim/${code}`;
+    confirmToSender({
+      kind: "exhibitor.access",
+      to: x.email,
+      vars: { name: x.contactName || "there", exhibitor: x.name, link: siteUrl(path), days: String(ACCESS_LINK_DAYS) },
+      ctaPath: path,
+    });
+  }
+  return done;
 }
 
 // ---------------------------------------------------------------------------

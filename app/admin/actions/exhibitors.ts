@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminFormAction, runAdmin } from "@/lib/admin-action";
 import { createClaimToken } from "@/lib/claim";
+import { diffExhibitor, logExhibitorChange } from "@/lib/exhibitor-changes";
 import { db } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { enquiryDigest, pendingEnquiries } from "@/lib/enquiries";
@@ -124,7 +125,7 @@ export const updateExhibitor = adminFormAction(
     const { id, media, yearIds, ...fields } = d;
     // The record's own edition stays one of its years: the latest ticked one if it was unticked.
     const [current, years] = await Promise.all([
-      db.exhibitor.findUniqueOrThrow({ where: { id }, select: { editionId: true } }),
+      db.exhibitor.findUniqueOrThrow({ where: { id } }),
       db.edition.findMany({ where: { id: { in: yearIds } }, orderBy: { year: "desc" }, select: { id: true } }),
     ]);
     if (!years.length) return { ok: false, message: "Tick at least one year they exhibited.", errors: { yearIds: "Tick at least one year." } };
@@ -132,6 +133,9 @@ export const updateExhibitor = adminFormAction(
     const data = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v ?? null])) as Record<string, unknown>;
     const count = await db.exhibitorMedia.count({ where: { exhibitorId: id } });
     const logo = media.find((m) => m.kind === "LOGO");
+    const after = { ...data, contactName: d.contactName ?? "", phone: d.phone ?? "", ...(logo && { logoKey: logo.key }) };
+    const changes = diffExhibitor(current, after);
+    if (media.some((m) => m.kind !== "LOGO")) changes.push({ field: "media", label: "Photos and files", from: "", to: `${media.filter((m) => m.kind !== "LOGO").length} added` });
     await db.exhibitor.update({
       where: { id },
       data: {
@@ -149,18 +153,21 @@ export const updateExhibitor = adminFormAction(
         },
       },
     });
+    await logExhibitorChange({ exhibitorId: id, by: "STAFF", actorId: user.id, actorLabel: user.name, changes });
     return { ok: true, message: "Exhibitor saved." };
   },
   { arrays: ["opportunities", "yearIds"] },
 );
 
 export async function setExhibitorStatus(id: string, status: ExhibitorStatus) {
-  return runAdmin("exhibitors", (user) =>
-    db.exhibitor.update({
+  return runAdmin("exhibitors", async (user) => {
+    const before = await db.exhibitor.findUniqueOrThrow({ where: { id }, select: { status: true } });
+    await db.exhibitor.update({
       where: { id },
       data: { status, updatedById: user.id },
-    }),
-  );
+    });
+    await logExhibitorChange({ exhibitorId: id, by: "STAFF", actorId: user.id, actorLabel: user.name, changes: diffExhibitor(before, { status }) });
+  });
 }
 
 export async function deleteExhibitor(id: string) {

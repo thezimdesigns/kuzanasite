@@ -79,7 +79,12 @@ export default async function ExhibitorsPage({ searchParams }: PageProps<"/exhib
         title={year ? `Exhibitors ${year}` : "Exhibitors"}
         intro={`${total} organisations ${year ? `exhibited at KUZANA SCEEZ ${year}` : "have exhibited at KUZANA SCEEZ"}. Search by name or product, or filter by sector and hall.`}
       >
-        <ShareButtons title="Explore KUZANA SCEEZ exhibitors" path="/exhibitors" />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <ShareButtons title="Explore KUZANA SCEEZ exhibitors" path="/exhibitors" />
+          <Link href="/exhibitors/access" className="text-sm font-semibold text-green-800 underline underline-offset-2 hover:text-green-900">
+            Exhibiting? Edit your profile
+          </Link>
+        </div>
       </PageHeader>
       <Section>
         {years.length > 1 && (
