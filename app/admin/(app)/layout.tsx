@@ -150,6 +150,13 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       editable: can(user, "site"),
     },
     {
+      href: "/admin/email",
+      label: "Email",
+      icon: "email",
+      editable: can(user, "site"),
+      hidden: !can(user, "site"),
+    },
+    {
       href: "/admin/editions",
       label: "Editions",
       icon: "editions",

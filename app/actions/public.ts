@@ -75,6 +75,7 @@ export async function submitInterest(_: FormState, fd: FormData): Promise<FormSt
   const d = parsed.data;
   await db.interestRegistration.create({ data: { ...d, editionId: current?.id ?? null } });
   notifyTeam({
+    kind: "team.interest",
     subject: `New interest: ${d.interest}${current ? ` for ${current.year}` : ""}`,
     intro: `${d.name}${d.organisation ? ` (${d.organisation})` : ""} registered interest on the website.`,
     rows: [
@@ -89,16 +90,14 @@ export async function submitInterest(_: FormState, fd: FormData): Promise<FormSt
     replyTo: d.email,
   });
   confirmToSender({
+    kind: "confirm.interest",
     to: d.email,
-    subject: `Thanks for your interest in ${current?.name ?? "KUZANA SCEEZ"}`,
-    title: "We've got your details",
-    body: `Hello ${d.name},
-
-Thank you for registering your interest in taking part in ${current?.name ?? "KUZANA SCEEZ"} as ${/^[AEIOU]/i.test(d.interest) ? "an" : "a"} ${d.interest.toLowerCase()}. We'll be in touch as plans take shape and when applications open.
-
-The KUZANA team`,
+    vars: {
+      name: d.name,
+      edition: current?.name ?? "KUZANA SCEEZ",
+      interest: `${/^[AEIOU]/i.test(d.interest) ? "an" : "a"} ${d.interest.toLowerCase()}`,
+    },
     ctaPath: "/take-part",
-    ctaLabel: "See ways to take part",
   });
   return {
     ok: true,
@@ -142,6 +141,7 @@ export async function submitFeedback(_: FormState, fd: FormData): Promise<FormSt
     },
   });
   notifyTeam({
+    kind: "team.feedback",
     subject: `New feedback: ${d.category}`,
     intro: d.anonymous ? "Anonymous feedback from the website." : `Feedback from ${d.name || "a visitor"}.`,
     rows: [
@@ -301,6 +301,7 @@ export async function submitExhibitorRegistration(_: FormState, fd: FormData): P
     },
   });
   notifyTeam({
+    kind: "team.exhibitor",
     subject: `New exhibitor to review: ${data.name}`,
     intro: `${data.contactName} submitted a stand for ${data.name}. It is waiting for review.`,
     rows: [
@@ -498,6 +499,7 @@ export async function submitStory(_: FormState, fd: FormData): Promise<FormState
     });
   }
   notifyTeam({
+    kind: "team.story",
     subject: `New story: ${d.organisation ?? d.name}`,
     intro: `${d.name}${d.organisation ? ` (${d.organisation})` : ""} shared their KUZANA story.`,
     rows: [
@@ -513,16 +515,10 @@ export async function submitStory(_: FormState, fd: FormData): Promise<FormState
     replyTo: d.email,
   });
   confirmToSender({
+    kind: "confirm.story",
     to: d.email,
-    subject: "Thank you for sharing your KUZANA story",
-    title: "Thank you for your story",
-    body: `Hello ${d.name},
-
-Thank you for telling us what came out of KUZANA. The team reads every story, and we'll be in touch before featuring yours.
-
-The KUZANA team`,
+    vars: { name: d.name },
     ctaPath: "/stories",
-    ctaLabel: "Read the stories",
   });
   return { ok: true, message: "Thank you for sharing your story. The KUZANA team reads every one and may be in touch to feature it." };
 }
@@ -558,17 +554,9 @@ export async function submitEnquiry(_: FormState, fd: FormData): Promise<FormSta
   if (!exhibitor) return { ok: false, message: "This exhibitor is no longer listed." };
   await db.exhibitorEnquiry.create({ data: { ...data, exhibitorId: exhibitor.id } });
   confirmToSender({
+    kind: "confirm.enquiry",
     to: data.email,
-    subject: `Your enquiry to ${exhibitor.name}`,
-    title: "Your enquiry is saved",
-    body: `Hello ${data.name},
-
-Thank you for your enquiry to ${exhibitor.name} (${data.topic}). KUZANA passes enquiries on to exhibitors, together with your contact details, so they can reply to you directly.
-
-Your message:
-${data.message}
-
-The KUZANA team`,
+    vars: { name: data.name, exhibitor: exhibitor.name, topic: data.topic, message: data.message },
   });
   return {
     ok: true,

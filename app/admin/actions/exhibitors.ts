@@ -7,6 +7,7 @@ import { createClaimToken } from "@/lib/claim";
 import { db } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { enquiryDigest, pendingEnquiries } from "@/lib/enquiries";
+import { emailEnabled } from "@/lib/email/notify";
 import { requireCurrentEdition } from "@/lib/edition";
 import { checkbox, optionalEmail, optionalText, optionalUrl, phone, requiredText } from "@/lib/forms";
 import { ExhibitorMediaKind, ExhibitorStatus, PublishStatus } from "@/lib/generated/prisma/enums";
@@ -314,6 +315,8 @@ export async function deleteStall(id: string) {
 export async function emailEnquiries(exhibitorId?: string): Promise<{ ok: boolean; message: string }> {
   return runAdmin("exhibitors", async (user) => {
     if (!emailConfigured()) return { ok: false, message: "Email isn't set up on the server yet. Copy the text or download the CSV instead." };
+    if (!(await emailEnabled("exhibitor.enquiries")))
+      return { ok: false, message: "Emails to exhibitors are switched off under Email. Copy the text or download the CSV instead." };
     const groups = await pendingEnquiries(exhibitorId);
     let sent = 0;
     const noEmail: string[] = [];
@@ -324,7 +327,7 @@ export async function emailEnquiries(exhibitorId?: string): Promise<{ ok: boolea
         continue;
       }
       const digest = enquiryDigest({ ...x, year: x.edition.year }, x.enquiries);
-      if (!(await sendEmail({ to: x.email, subject: digest.subject, html: digest.html, text: digest.text }))) {
+      if (!(await sendEmail({ kind: "exhibitor.enquiries", to: x.email, subject: digest.subject, html: digest.html, text: digest.text }))) {
         failed.push(x.name);
         continue;
       }

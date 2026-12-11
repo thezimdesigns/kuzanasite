@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
+import { emailEnabled } from "@/lib/email/notify";
 import { layout } from "@/lib/email/templates";
 import type { Channel } from "@/lib/generated/prisma/enums";
 import { VISITOR_INTERESTS, VISITOR_TYPES } from "@/lib/options";
@@ -157,7 +158,7 @@ export async function deliverMessage(messageId: string) {
       });
     }
 
-    if (message.channels.includes("EMAIL") && emails.length) {
+    if (message.channels.includes("EMAIL") && emails.length && (await emailEnabled("broadcast"))) {
       for (const [i, r] of emails.entries()) {
         const unsubscribeUrl = r.token ? siteUrl(`/unsubscribe/${r.token}`) : undefined;
         const { html, text } = layout({
@@ -168,6 +169,7 @@ export async function deliverMessage(messageId: string) {
           unsubscribeUrl,
         });
         const ok = await sendEmail({
+          kind: "broadcast",
           to: r.email,
           subject: message.title,
           html,
@@ -176,7 +178,7 @@ export async function deliverMessage(messageId: string) {
         });
         if (ok) sent++;
         else failed++;
-        // Stay under the provider's send rate (Resend allows about 2 a second by default).
+        // Stay under the provider's send rate (Resend allows about 2 a second; SES shows its own limit under Email → AWS).
         await new Promise((res) => setTimeout(res, Number(process.env.EMAIL_SEND_INTERVAL_MS ?? process.env.SES_SEND_INTERVAL_MS ?? 600)));
         if (i % 25 === 0)
           await db.message.update({

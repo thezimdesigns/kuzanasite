@@ -38,8 +38,7 @@ import {
   Store,
   Users,
   Video,
-  X,
-} from "lucide-react";
+  X, Mail } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/components/ui";
 
@@ -75,6 +74,7 @@ const ICONS = {
   ratings: Star,
   qr: QrCode,
   users: Shield,
+  email: Mail,
 };
 
 export type NavItem = {
