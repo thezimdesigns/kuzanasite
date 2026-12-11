@@ -104,6 +104,13 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     },
     { href: "/admin/ratings", label: "Ratings", icon: "ratings" },
     {
+      href: "/admin/contact",
+      label: "Contact",
+      icon: "contact",
+      editable: can(user, "feedback"),
+      hidden: !can(user, "feedback"),
+    },
+    {
       href: "/admin/visitors",
       label: "Visitors",
       icon: "visitors",

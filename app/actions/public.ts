@@ -742,3 +742,57 @@ export async function voteQuestion(questionId: string) {
   );
   return { ok: true as const, votes: updated.votes, voted: !existing };
 }
+
+// ---------------------------------------------------------------------------
+// Contact form: routed to a department by the reason chosen
+// ---------------------------------------------------------------------------
+
+const contactSchema = z.object({
+  name: requiredText("Your name", 200),
+  email: z.string().trim().toLowerCase().email("Enter an email address we can reply to.").max(200),
+  phone: optionalText(30),
+  organisation: optionalText(200),
+  reasonId: optionalText(40),
+  subject: optionalText(200),
+  message: requiredText("Message", 5000).refine((v) => v.length >= 10, "Please tell us a little more."),
+  consent: checkbox.refine((v) => v, "Please agree so we can reply to you."),
+});
+
+export async function submitContact(_: FormState, fd: FormData): Promise<FormState> {
+  const blocked = await guard(fd, "contact", 6, 600);
+  if (blocked) return blocked;
+  const parsed = contactSchema.safeParse(formToObject(fd));
+  if (!parsed.success) return invalid(parsed.error, fd);
+  const d = parsed.data;
+  const { routeReason, departmentAddresses, forwardContactMessage } = await import("@/lib/contact");
+  const { reason, department } = await routeReason(d.reasonId ?? null);
+  const to = await departmentAddresses(department?.emails);
+  const departmentName = department?.name ?? "the KUZANA team";
+  const { clientIp } = await import("@/lib/request");
+  const saved = await db.contactMessage.create({
+    data: {
+      name: d.name,
+      email: d.email,
+      phone: d.phone,
+      organisation: d.organisation,
+      reasonId: reason?.id ?? null,
+      reasonLabel: reason?.label ?? "General question",
+      departmentId: department?.id ?? null,
+      departmentName,
+      subject: d.subject,
+      message: d.message,
+      sentTo: to.join(", ") || null,
+      ip: await clientIp(),
+    },
+  });
+  forwardContactMessage(saved, to);
+  confirmToSender({
+    kind: "confirm.contact",
+    to: d.email,
+    vars: { name: d.name, reason: saved.reasonLabel, department: departmentName, message: d.message },
+  });
+  return {
+    ok: true,
+    message: `Thank you, ${d.name.split(" ")[0]}. Your message has gone to ${departmentName}, who will reply to ${d.email}.`,
+  };
+}

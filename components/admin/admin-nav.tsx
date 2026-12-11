@@ -43,6 +43,7 @@ import {
   Mail,
   PanelLeftClose,
   PanelLeftOpen,
+  Contact,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/components/ui";
@@ -80,6 +81,7 @@ const ICONS = {
   qr: QrCode,
   users: Shield,
   email: Mail,
+  contact: Contact,
 };
 
 export type NavItem = {
@@ -100,7 +102,7 @@ const GROUPS: { title: string; hrefs: string[] }[] = [
     title: "Stories & media",
     hrefs: ["/admin/news", "/admin/stories", "/admin/series", "/admin/coverage", "/admin/stats", "/admin/galleries", "/admin/videos", "/admin/documents"],
   },
-  { title: "Audience", hrefs: ["/admin/feedback", "/admin/ratings", "/admin/visitors", "/admin/messages"] },
+  { title: "Audience", hrefs: ["/admin/feedback", "/admin/contact", "/admin/ratings", "/admin/visitors", "/admin/messages"] },
   { title: "Website", hrefs: [] },
 ];
 
@@ -120,7 +122,15 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-export function AdminNav({ items, user, collapsed: initialCollapsed = false }: { items: NavItem[]; user: { name: string; role: string }; collapsed?: boolean }) {
+export function AdminNav({
+  items,
+  user,
+  collapsed: initialCollapsed = false,
+}: {
+  items: NavItem[];
+  user: { name: string; role: string };
+  collapsed?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -196,7 +206,12 @@ export function AdminNav({ items, user, collapsed: initialCollapsed = false }: {
           <span className="block truncate text-xs text-white/60">{user.role}</span>
         </span>
       </div>
-      <Link href="/" target="_blank" title={rail && collapsed ? "View site" : undefined} className="flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white">
+      <Link
+        href="/"
+        target="_blank"
+        title={rail && collapsed ? "View site" : undefined}
+        className="flex items-center gap-3 rounded-lg px-3 py-2 whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white"
+      >
         <ExternalLink className="size-[1.1rem] shrink-0" aria-hidden />
         <span className={cn(rail && fade)}>View site</span>
       </Link>

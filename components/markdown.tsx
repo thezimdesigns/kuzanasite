@@ -1,6 +1,7 @@
 import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
+import remarkGfm from "remark-gfm";
 import { fileUrl } from "@/lib/files";
 import { PhotoCredit } from "@/components/photo-credit";
 import { cn } from "@/components/ui";
@@ -19,10 +20,19 @@ export type InlineImage = {
 /** [image 2], [Image 2], [ image 2 ]: a story's in-text image shortcodes (also as the editor escapes them, \[image 2\]). */
 export const IMAGE_CODE = /\\?\[\s*image\s+(\d+)\s*\\?\]/gi;
 
-/** A single line break shows as a line break, as writers expect (and as plain text entered before the editor did). */
-const plugins = [remarkBreaks];
+/**
+ * A single line break shows as a line break, as writers expect (and as plain
+ * text entered before the editor did). GFM adds tables, used by the legal pages.
+ */
+const plugins = [remarkGfm, remarkBreaks];
 
 const components = {
+  // Wide tables scroll sideways on phones instead of stretching the page.
+  table: ({ children }: { children?: React.ReactNode }) => (
+    <div className="prose-table">
+      <table>{children}</table>
+    </div>
+  ),
   a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
     const external = href?.startsWith("http");
     return (

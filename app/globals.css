@@ -109,6 +109,49 @@ h4 {
   margin: 1.75rem 0;
   border-color: var(--color-line);
 }
+.prose-kuzana .prose-table {
+  margin: 0.5rem 0 1.25rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: white;
+}
+.prose-kuzana table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.prose-kuzana th {
+  background: var(--color-cream);
+  color: var(--color-green-900);
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+.prose-kuzana th,
+.prose-kuzana td {
+  padding: 0.55rem 0.75rem;
+  vertical-align: top;
+}
+.prose-kuzana tbody tr + tr td {
+  border-top: 1px solid var(--color-line);
+}
+.prose-kuzana code {
+  font-size: 0.85em;
+  background: var(--color-cream);
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+}
+.legal-body .prose-kuzana h3 {
+  color: var(--color-green-900);
+}
+@media print {
+  .prose-kuzana .prose-table {
+    overflow: visible;
+  }
+}
+
 /* Markdown on dark green bands. */
 .prose-dark .prose-kuzana a,
 .prose-dark .prose-kuzana h2,

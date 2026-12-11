@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, ChevronRight, Mail, MapPin, Phone } from "lucide-react";
 import { getFooter } from "@/lib/site-settings";
+import { navIcon } from "@/lib/nav-icons";
 import { SocialLinks } from "@/components/public/social-links";
+
+const LEGAL = [
+  { href: "/legal/privacy", label: "Privacy" },
+  { href: "/legal/terms", label: "Terms" },
+  { href: "/legal/cookies", label: "Cookies" },
+  { href: "/contact", label: "Contact" },
+];
 
 /** Footer content is managed in Admin → Footer. */
 export async function SiteFooter() {
@@ -89,9 +97,18 @@ export async function SiteFooter() {
       </div>
       <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-white/70">
         © {new Date().getFullYear()} KUZANA SCEEZ. All rights reserved.{" "}
-        <Link href="/privacy" className="underline decoration-white/30 underline-offset-2 transition-colors hover:text-white hover:decoration-gold-light">
-          Privacy
-        </Link>
+        {LEGAL.map((l, i) => (
+          <span key={l.href}>
+            {i > 0 && (
+              <span className="mx-1.5 text-white/30" aria-hidden>
+                ·
+              </span>
+            )}
+            <Link href={l.href} className="underline decoration-white/30 underline-offset-2 transition-colors hover:text-white hover:decoration-gold-light">
+              {l.label}
+            </Link>
+          </span>
+        ))}
         <span className="mx-2 text-white/30" aria-hidden>
           |
         </span>
@@ -128,7 +145,11 @@ function FooterLinks({ title, links }: { title: string; links: { id: string; lab
       <div className="font-heading font-bold text-white">{title}</div>
       <ul className="mt-3 space-y-2 text-sm">
         {links.map((l) => {
-          const bullet = (
+          // The page's own icon where the site has one; a chevron for outside links.
+          const Icon = navIcon(l.href);
+          const bullet = Icon ? (
+            <Icon className="size-4 shrink-0 text-gold-light" strokeWidth={1.75} aria-hidden />
+          ) : (
             <ChevronRight className="size-3.5 shrink-0 text-gold-light transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
           );
           const external = /^https?:\/\//.test(l.href) || l.href.startsWith("mailto:") || l.href.startsWith("tel:");

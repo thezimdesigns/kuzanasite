@@ -109,6 +109,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Register as a visitor",
         hint: "Get alerts for your events",
       },
+      { href: "/contact", label: "Contact us", hint: "Write to the right team" },
     ],
   },
 ];
@@ -187,6 +188,7 @@ function betweenNav({ next, past }: NavYears) {
           { href: "/credits", label: "Service providers", hint: "The teams behind KUZANA" },
           { href: "/archive", label: "Archive", hint: "Every edition" },
           { href: "/feedback", label: "Feedback", hint: "Tell the organisers" },
+          { href: "/contact", label: "Contact us", hint: "Write to the right team" },
         ],
       },
     ] as NavGroup[],

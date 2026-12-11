@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pagePath } from "@/lib/legal";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { can, requireStaff } from "@/lib/permissions";
@@ -14,7 +15,7 @@ export default async function AdminPageEdit({ params }: PageProps<"/admin/pages/
       title={page.title}
       back={{ href: "/admin/pages", label: "Pages" }}
       actions={
-        <Link href={`/${page.slug}`} target="_blank" className="text-sm font-semibold text-green-800 underline">
+        <Link href={pagePath(page.slug)} target="_blank" className="text-sm font-semibold text-green-800 underline">
           View page
         </Link>
       }

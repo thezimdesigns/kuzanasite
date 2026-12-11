@@ -16,6 +16,8 @@ export type EmailKind =
   | "confirm.enquiry"
   | "exhibitor.enquiries"
   | "exhibitor.access"
+  | "team.contact"
+  | "confirm.contact"
   | "broadcast"
   | "test";
 
@@ -75,7 +77,11 @@ export const EMAILS: EmailDef[] = [
     description: "Sent to the person who registered interest, when they gave an email.",
     editable: true,
     toggle: true,
-    placeholders: { name: "Their name", edition: "Edition name, e.g. KUZANA SCEEZ 2027", interest: "What they want to take part as, with a or an (e.g. an exhibitor)" },
+    placeholders: {
+      name: "Their name",
+      edition: "Edition name, e.g. KUZANA SCEEZ 2027",
+      interest: "What they want to take part as, with a or an (e.g. an exhibitor)",
+    },
     defaults: {
       subject: "Thanks for your interest in {edition}",
       title: "We've got your details",
@@ -123,7 +129,8 @@ export const EMAILS: EmailDef[] = [
     kind: "exhibitor.access",
     label: "Exhibitor profile link",
     audience: "exhibitor",
-    description: "Sent when an exhibitor asks for a link to edit their profile, by entering the email they registered with. It can't be switched off, because exhibitors rely on it to sign in.",
+    description:
+      "Sent when an exhibitor asks for a link to edit their profile, by entering the email they registered with. It can't be switched off, because exhibitors rely on it to sign in.",
     editable: true,
     placeholders: { name: "Contact person", exhibitor: "Organisation name", link: "The profile link", days: "Days the link lasts" },
     defaults: {
@@ -131,6 +138,27 @@ export const EMAILS: EmailDef[] = [
       title: "Edit your exhibitor profile",
       body: "Hello {name},\n\nHere is your link to update the profile of {exhibitor}: your details, logo and stand photos. It works for {days} days and needs no password.\n\n{link}\n\nIf you didn't ask for this, you can ignore this email. Nothing changes until someone uses the link.\n\nThe KUZANA team",
       ctaLabel: "Edit my profile",
+    },
+  },
+  {
+    kind: "team.contact",
+    label: "Contact form message",
+    audience: "team",
+    description:
+      "Sent when someone writes in on the Contact page. It goes to the department chosen for their reason in Admin → Contact (the technical partner by default), and replies go to the person. It can't be switched off; every message is also kept under Contact.",
+  },
+  {
+    kind: "confirm.contact",
+    label: "Thank you for your message",
+    audience: "sender",
+    description: "Sent to the person who used the Contact page, so they know their message arrived.",
+    editable: true,
+    toggle: true,
+    placeholders: { name: "Their name", reason: "What it is about", department: "The team handling it", message: "Their message" },
+    defaults: {
+      subject: "We've received your message",
+      title: "Thank you for getting in touch",
+      body: "Hello {name},\n\nThank you for contacting KUZANA SCEEZ about: {reason}. Your message has gone to {department}, who will reply to this email address.\n\nYour message:\n{message}\n\nThe KUZANA team",
     },
   },
   {

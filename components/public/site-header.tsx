@@ -4,18 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, BookOpen, CalendarDays, ChevronDown, History, Map as MapIcon, Menu, Radio, Search, Sparkles, Store, X } from "lucide-react";
+import { ArrowRight, ChevronDown, History, Menu, Search, X } from "lucide-react";
 import { isActivePath, visibleNav, type NavPhase, type NavYears } from "@/lib/nav";
+import { navIcon } from "@/lib/nav-icons";
 import { cn } from "@/components/ui";
-
-const QUICK_ICONS = {
-  "/live": Radio,
-  "/programme/today": CalendarDays,
-  "/map": MapIcon,
-  "/exhibitors": Store,
-  "/stories": BookOpen,
-  "/take-part": Sparkles,
-} as const;
 
 /**
  * Header: four direct links plus an "Explore" mega menu on desktop;
@@ -103,7 +95,11 @@ export function SiteHeader({
                   active ? "after:scale-x-100" : "after:scale-x-0",
                 )}
               >
-                {n.href === "/live" && <span className="live-dot inline-block size-2 rounded-full bg-orange" aria-hidden />}
+                {n.href === "/live" ? (
+                  <span className="live-dot inline-block size-2 rounded-full bg-orange" aria-hidden />
+                ) : (
+                  navGlyph(n.href, cn("size-4", active ? "text-orange-dark" : "text-green-800"))
+                )}
                 {n.label}
               </Link>
             );
@@ -162,15 +158,18 @@ export function SiteHeader({
                       <Link
                         href={l.href}
                         className={cn(
-                          "group block rounded-[var(--radius-control)] px-2.5 py-2 transition-colors hover:bg-cream",
+                          "group flex items-start gap-2.5 rounded-[var(--radius-control)] px-2.5 py-2 transition-colors hover:bg-cream",
                           isActivePath(pathname, l.href) && "bg-green-100",
                         )}
                       >
-                        <span className="flex items-center gap-1 font-heading font-semibold text-ink group-hover:text-green-900">
-                          {l.label}
-                          <ArrowRight className="size-3.5 -translate-x-1 opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+                        {navGlyph(l.href, "mt-0.5 size-[1.1rem] text-green-800 transition-colors group-hover:text-orange-dark")}
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1 font-heading font-semibold text-ink group-hover:text-green-900">
+                            {l.label}
+                            <ArrowRight className="size-3.5 -translate-x-1 opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+                          </span>
+                          {l.hint && <span className="block text-xs text-muted">{l.hint}</span>}
                         </span>
-                        {l.hint && <span className="block text-xs text-muted">{l.hint}</span>}
                       </Link>
                     </li>
                   ))}
@@ -208,7 +207,7 @@ export function SiteHeader({
               <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-8">
                 <ul className="grid grid-cols-2 gap-2">
                   {QUICK_NAV.map((q) => {
-                    const Icon = QUICK_ICONS[q.href as keyof typeof QUICK_ICONS] ?? History;
+                    const Icon = navIcon(q.href) ?? History;
                     const active = isActivePath(pathname, q.href);
                     return (
                       <li key={q.href}>
@@ -239,12 +238,15 @@ export function SiteHeader({
                             href={l.href}
                             aria-current={isActivePath(pathname, l.href) ? "page" : undefined}
                             className={cn(
-                              "block rounded-[var(--radius-control)] px-3 py-2.5",
+                              "flex items-start gap-3 rounded-[var(--radius-control)] px-3 py-2.5",
                               isActivePath(pathname, l.href) ? "bg-green-100 font-semibold text-green-900" : "text-ink active:bg-cream-dark",
                             )}
                           >
-                            {l.label}
-                            {l.hint && <span className="block text-xs text-muted">{l.hint}</span>}
+                            {navGlyph(l.href, "mt-0.5 size-[1.1rem] text-green-800")}
+                            <span className="min-w-0">
+                              {l.label}
+                              {l.hint && <span className="block text-xs font-normal text-muted">{l.hint}</span>}
+                            </span>
                           </Link>
                         </li>
                       ))}
@@ -265,4 +267,10 @@ export function SiteHeader({
         )}
     </header>
   );
+}
+
+/** A link's icon from the shared map; nothing for links without one. */
+function navGlyph(href: string, className?: string) {
+  const Icon = navIcon(href);
+  return Icon ? <Icon className={cn("shrink-0", className)} strokeWidth={1.75} aria-hidden /> : null;
 }

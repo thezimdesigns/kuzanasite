@@ -1361,3 +1361,74 @@ model EmailLog {
   @@index([createdAt])
   @@index([kind, createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// Contact form (Admin → Contact)
+// ---------------------------------------------------------------------------
+
+/// A team that receives contact-form messages. One is the default; messages
+/// whose reason has no team (or a switched-off team) go there.
+model ContactDepartment {
+  id          String           @id @default(cuid())
+  /// Stable name used in links and the default, e.g. technical-partner.
+  key         String           @unique
+  name        String
+  /// Shown to staff only.
+  description String?
+  /// Email addresses, separated by commas or new lines. Empty: the team inbox.
+  emails      String           @default("")
+  isDefault   Boolean          @default(false)
+  active      Boolean          @default(true)
+  sortOrder   Int              @default(0)
+  reasons     ContactReason[]
+  messages    ContactMessage[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+/// A choice in "What is this about?" on the contact form, routed to a department.
+model ContactReason {
+  id           String             @id @default(cuid())
+  /// Used in links such as /contact?reason=media.
+  key          String             @unique
+  label        String
+  /// One line under the choice on the form.
+  hint         String?
+  departmentId String?
+  department   ContactDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  active       Boolean            @default(true)
+  sortOrder    Int                @default(0)
+  messages     ContactMessage[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+/// A message sent from /contact. Reason and team names are copied in, so the
+/// record still reads correctly after either is renamed or removed.
+model ContactMessage {
+  id             String             @id @default(cuid())
+  name           String
+  email          String
+  phone          String?
+  organisation   String?
+  reasonId       String?
+  reason         ContactReason?     @relation(fields: [reasonId], references: [id], onDelete: SetNull)
+  reasonLabel    String
+  departmentId   String?
+  department     ContactDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  departmentName String
+  subject        String?
+  message        String
+  /// NEW, ANSWERED, CLOSED or SPAM.
+  status         String             @default("NEW")
+  /// Where the email went (addresses), for the record.
+  sentTo         String?
+  ip             String?
+  handledById    String?
+  handledBy      String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([departmentId, createdAt])
+}

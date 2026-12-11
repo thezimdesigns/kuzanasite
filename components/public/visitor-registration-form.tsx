@@ -94,7 +94,7 @@ export function VisitorRegistrationForm() {
               label={
                 <>
                   I have read the{" "}
-                  <Link href="/privacy" className="underline" target="_blank">
+                  <Link href="/legal/privacy" className="underline" target="_blank">
                     privacy notice
                   </Link>{" "}
                   and agree to KUZANA SCEEZ storing my registration.
