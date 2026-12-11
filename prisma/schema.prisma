@@ -246,6 +246,8 @@ model Edition {
   documents     Document[]
   announcements Announcement[]
   partners      Partner[]              @relation("PartnerEditions")
+  /// Exhibitors that exhibited this year (an exhibitor can exhibit in several years).
+  exhibitedBy   Exhibitor[]            @relation("ExhibitorYears")
   news          NewsPost[]
   interests     InterestRegistration[]
 }
@@ -458,6 +460,8 @@ model Exhibitor {
   id            String             @id @default(cuid())
   editionId     String
   edition       Edition            @relation(fields: [editionId], references: [id])
+  /// Every year they exhibited; the public directory and archive filter on this. editionId is the edition the record was first made for.
+  years         Edition[]          @relation("ExhibitorYears")
   categoryId    String?
   category      ExhibitorCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   name          String

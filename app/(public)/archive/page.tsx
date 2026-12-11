@@ -18,7 +18,7 @@ export default async function ArchivePage() {
       _count: {
         select: {
           events: true,
-          exhibitors: { where: { status: "APPROVED" } },
+          exhibitedBy: { where: { status: "APPROVED" } },
           albums: true,
           videos: true,
           documents: true,
@@ -47,7 +47,7 @@ export default async function ArchivePage() {
                     <p className="font-heading text-2xl font-extrabold text-green-900">{e.name}</p>
                     <p className="mt-1 text-sm text-muted">{editionDates(e)}</p>
                     <p className="mt-3 text-sm">
-                      {e._count.events} events · {e._count.exhibitors} exhibitors · {e._count.albums} albums · {e._count.videos} videos · {e._count.documents}{" "}
+                      {e._count.events} events · {e._count.exhibitedBy} exhibitors · {e._count.albums} albums · {e._count.videos} videos · {e._count.documents}{" "}
                       documents
                     </p>
                   </Link>

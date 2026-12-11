@@ -33,9 +33,19 @@ type X = Record<
   | "offering"
   | "reviewNotes",
   string
-> & { opportunities: string[]; consent: boolean; showContact: boolean };
+> & { opportunities: string[]; consent: boolean; showContact: boolean; yearIds: string[] };
 
-export function ExhibitorEditForm({ x, sectors, readOnly }: { x: X; sectors: { id: string; name: string }[]; readOnly: boolean }) {
+export function ExhibitorEditForm({
+  x,
+  sectors,
+  editions,
+  readOnly,
+}: {
+  x: X;
+  sectors: { id: string; name: string }[];
+  editions: { id: string; year: number }[];
+  readOnly: boolean;
+}) {
   const [media, setMedia] = useState<Record<string, (UploadedFile & { kind: ExhibitorMediaKind })[]>>({});
   const [round, setRound] = useState(0);
   const all = Object.values(media)
@@ -59,6 +69,17 @@ export function ExhibitorEditForm({ x, sectors, readOnly }: { x: X; sectors: { i
         <fieldset disabled={readOnly} className="space-y-6">
           <input type="hidden" name="id" value={x.id} />
           <input type="hidden" name="media" value={JSON.stringify(all)} />
+          <Panel title="Years exhibited">
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {editions.map((e) => (
+                <Checkbox key={e.id} name="yearIds" value={e.id} defaultChecked={x.yearIds.includes(e.id)} label={String(e.year)} />
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-muted">
+              Tick every year they exhibited. The public directory and each year&apos;s archive page list them under these years.
+            </p>
+            {state.errors?.yearIds && <p className="mt-1 text-xs font-semibold text-danger">{state.errors.yearIds}</p>}
+          </Panel>
           <Panel title="Details">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Organisation name" required error={state.errors?.name}>

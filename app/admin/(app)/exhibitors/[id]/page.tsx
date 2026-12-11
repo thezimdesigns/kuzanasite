@@ -18,19 +18,21 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
   const user = await requireStaff();
   const editable = can(user, "exhibitors");
   const { id } = await params;
-  const [x, sectors] = await Promise.all([
+  const [x, sectors, editions] = await Promise.all([
     db.exhibitor.findUnique({
       where: { id },
       include: {
         category: true,
         media: { orderBy: { sortOrder: "asc" } },
         claimTokens: { orderBy: { createdAt: "desc" }, take: 5 },
+        years: { select: { id: true } },
       },
     }),
     db.exhibitorCategory.findMany({
       orderBy: { sortOrder: "asc" },
       select: { id: true, name: true },
     }),
+    db.edition.findMany({ orderBy: { year: "desc" }, select: { id: true, year: true } }),
   ]);
   if (!x) notFound();
   const photos = x.media.filter((m) => m.mimeType.startsWith("image/"));
@@ -140,6 +142,7 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
 
       <ExhibitorEditForm
         sectors={sectors}
+        editions={editions}
         readOnly={!editable}
         x={{
           id: x.id,
@@ -165,6 +168,7 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
           reviewNotes: x.reviewNotes ?? "",
           opportunities: x.opportunities,
           consent: x.consent,
+          yearIds: x.years.map((y) => y.id),
           showContact: x.showContact,
         }}
       />

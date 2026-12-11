@@ -292,6 +292,7 @@ export async function submitExhibitorRegistration(_: FormState, fd: FormData): P
       ...data,
       slug,
       editionId: edition.id,
+      years: { connect: { id: edition.id } },
       consent,
       consentAt: new Date(),
       status: "PENDING",

@@ -68,6 +68,7 @@ export const captureExhibitor = adminFormAction("exhibitors", captureSchema, asy
       ...data,
       slug,
       editionId: edition.id,
+      years: { connect: { id: edition.id } },
       source: "STAFF",
       status: publishNow ? "APPROVED" : "PENDING",
       reviewNotes: notes ? `Capture notes: ${notes}` : null,
@@ -112,6 +113,7 @@ const exhibitorSchema = z.object({
   seeking: optionalText(3000),
   offering: optionalText(3000),
   reviewNotes: optionalText(5000),
+  yearIds: z.array(z.string()).min(1, "Tick at least one year they exhibited."),
   media: mediaJson,
 });
 
@@ -119,7 +121,14 @@ export const updateExhibitor = adminFormAction(
   "exhibitors",
   exhibitorSchema,
   async (d, user) => {
-    const { id, media, ...fields } = d;
+    const { id, media, yearIds, ...fields } = d;
+    // The record's own edition stays one of its years: the latest ticked one if it was unticked.
+    const [current, years] = await Promise.all([
+      db.exhibitor.findUniqueOrThrow({ where: { id }, select: { editionId: true } }),
+      db.edition.findMany({ where: { id: { in: yearIds } }, orderBy: { year: "desc" }, select: { id: true } }),
+    ]);
+    if (!years.length) return { ok: false, message: "Tick at least one year they exhibited.", errors: { yearIds: "Tick at least one year." } };
+    const editionId = years.some((y) => y.id === current.editionId) ? current.editionId : years[0].id;
     const data = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v ?? null])) as Record<string, unknown>;
     const count = await db.exhibitorMedia.count({ where: { exhibitorId: id } });
     const logo = media.find((m) => m.kind === "LOGO");
@@ -131,6 +140,8 @@ export const updateExhibitor = adminFormAction(
         phone: d.phone ?? "",
         showContact: d.showContact,
         opportunities: d.opportunities,
+        editionId,
+        years: { set: years.map((y) => ({ id: y.id })) },
         updatedById: user.id,
         ...(logo && { logoKey: logo.key }),
         media: {
@@ -140,7 +151,7 @@ export const updateExhibitor = adminFormAction(
     });
     return { ok: true, message: "Exhibitor saved." };
   },
-  { arrays: ["opportunities"] },
+  { arrays: ["opportunities", "yearIds"] },
 );
 
 export async function setExhibitorStatus(id: string, status: ExhibitorStatus) {

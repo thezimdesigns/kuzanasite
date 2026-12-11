@@ -32,7 +32,7 @@ async function getEdition(year: number) {
       },
       videos: { where: live, orderBy: { date: "desc" } },
       documents: { where: live, orderBy: { date: "desc" }, include: { event: { select: { title: true } } } },
-      exhibitors: {
+      exhibitedBy: {
         where: { status: "APPROVED" },
         orderBy: { name: "asc" },
         include: { category: true, media: { where: { kind: "BOOTH" }, take: 1 } },
@@ -57,7 +57,7 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
   if (!edition) notFound();
   const now = new Date();
   const ended = dateKey(edition.endDate) < dateKey(now);
-  const exhibitorIds = edition.exhibitors.map((x) => x.id);
+  const exhibitorIds = edition.exhibitedBy.map((x) => x.id);
   const eventIds = edition.events.map((e) => e.id);
 
   const [reports, stories, mentions, { next }, partners] = await Promise.all([
@@ -122,7 +122,7 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
             {(
               [
                 [edition.events.length, "events"],
-                [edition.exhibitors.length, "exhibitors"],
+                [edition.exhibitedBy.length, "exhibitors"],
                 [speeches.length, "speeches"],
                 [edition.albums.length + edition.videos.length, "albums & videos"],
               ] as const
@@ -144,7 +144,7 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
               speeches.length > 0 && ["#speeches", "Speeches"],
               stories.length > 0 && ["#stories", "Stories"],
               mentions.length > 0 && ["#media", "In the media"],
-              edition.exhibitors.length > 0 && ["#exhibitors", "Exhibitors"],
+              edition.exhibitedBy.length > 0 && ["#exhibitors", "Exhibitors"],
             ]
               .filter((x): x is [string, string] => !!x)
               .map(([href, label]) => (
@@ -258,19 +258,19 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
         </Section>
       )}
 
-      {edition.exhibitors.length > 0 && (
+      {edition.exhibitedBy.length > 0 && (
         <Section id="exhibitors" className="border-t border-line">
           <SectionTitle
             action={
-              <Link href="/exhibitors" className="text-sm font-semibold text-green-800 hover:underline">
+              <Link href={`/exhibitors?year=${edition.year}`} className="text-sm font-semibold text-green-800 hover:underline">
                 Search the directory
               </Link>
             }
           >
-            Exhibitors ({edition.exhibitors.length})
+            Exhibitors ({edition.exhibitedBy.length})
           </SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {edition.exhibitors.slice(0, 9).map((x) => (
+            {edition.exhibitedBy.slice(0, 9).map((x) => (
               <ExhibitorCard key={x.id} exhibitor={x} />
             ))}
           </div>
