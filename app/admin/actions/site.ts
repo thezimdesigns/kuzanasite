@@ -9,7 +9,7 @@ import { adminFormAction, runAdmin } from "@/lib/admin-action";
 import { db } from "@/lib/db";
 import { getSiteState, PHASE_PREVIEW_COOKIE, PORTAL_DEFAULT_URL, PORTAL_KEYS, requireCurrentEdition } from "@/lib/edition";
 import { checkbox, optionalEmail, optionalText, optionalUrl, requiredText } from "@/lib/forms";
-import { PartnerTier, ProviderKind, PublishStatus, Role } from "@/lib/generated/prisma/enums";
+import { PartnerReach, PartnerTier, ProviderKind, PublishStatus, Role } from "@/lib/generated/prisma/enums";
 import { uniqueSlug } from "@/lib/slug";
 import { deleteObject } from "@/lib/storage";
 import { parseLocalInput } from "@/lib/time";
@@ -26,6 +26,8 @@ const partnerSchema = z.object({
   name: requiredText("Name"),
   url: optionalUrl,
   tier: z.enum(PartnerTier),
+  reach: z.enum(PartnerReach).default("LOCAL"),
+  country: optionalText(80),
   caption: optionalText(100),
   description: optionalText(1000),
   facebook: optionalUrl,
@@ -62,6 +64,7 @@ export const updatePartner = adminFormAction(
         ...data,
         url: data.url ?? null,
         caption: data.caption ?? null,
+        country: data.country ?? null,
         description: data.description ?? null,
         facebook: data.facebook ?? null,
         instagram: data.instagram ?? null,

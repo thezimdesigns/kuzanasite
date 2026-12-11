@@ -165,6 +165,12 @@ export const PARTNER_TIER_LABELS: Record<PartnerTier, string> = {
   SUPPORTER: "Supporter",
 };
 
+export const PARTNER_REACH_LABELS = {
+  LOCAL: "Zimbabwe",
+  REGIONAL: "Regional (Southern Africa and Africa)",
+  INTERNATIONAL: "International",
+} as const;
+
 /** What a visitor's enquiry to an exhibitor is about. */
 export const ENQUIRY_TOPICS = [
   "Buying products or services",

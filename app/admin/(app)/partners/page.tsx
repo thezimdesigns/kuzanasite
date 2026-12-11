@@ -36,6 +36,8 @@ export default async function AdminPartners() {
                 name: "",
                 url: "",
                 tier: "SPONSOR",
+                reach: "LOCAL",
+                country: "",
                 caption: "",
                 logoKey: "",
                 description: "",
@@ -61,6 +63,7 @@ export default async function AdminPartners() {
                     {logo && <Image src={logo} alt="" width={80} height={40} className="h-10 w-20 object-contain" />}
                     <span className="font-semibold">{p.name}</span>
                     <Badge>{PARTNER_TIER_LABELS[p.tier]}</Badge>
+                    {p.reach !== "LOCAL" && <Badge tone="gold">{p.reach === "REGIONAL" ? "Regional" : "International"}{p.country && `: ${p.country}`}</Badge>}
                     <span className="ml-auto text-xs font-semibold text-muted tabular-nums">
                       {p.editions.length ? p.editions.map((e) => e.year).join(", ") : "Every year"}
                     </span>
@@ -75,6 +78,8 @@ export default async function AdminPartners() {
                             name: p.name,
                             url: p.url ?? "",
                             tier: p.tier,
+                            reach: p.reach,
+                            country: p.country ?? "",
                             caption: p.caption ?? "",
                             logoKey: p.logoKey ?? "",
                             description: p.description ?? "",

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { ADMIN_NAV_COOKIE } from "@/components/admin/nav-cookie";
 import { can, requireStaff, ROLE_LABELS } from "@/lib/permissions";
 import { AdminNav, type NavItem } from "@/components/admin/admin-nav";
 
@@ -173,8 +175,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   ];
 
   return (
-    <div className="min-h-dvh bg-cream lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="min-h-dvh bg-cream lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
       <AdminNav
+        collapsed={(await cookies()).get(ADMIN_NAV_COOKIE)?.value === "collapsed"}
         items={user.role === "QA_MODERATOR" ? items.filter((i) => i.href === "/admin/qa") : items.filter((i) => !i.hidden)}
         user={{ name: user.name, role: ROLE_LABELS[user.role] }}
       />

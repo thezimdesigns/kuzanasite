@@ -4,13 +4,15 @@ import { createPartner, updatePartner } from "@/app/admin/actions/site";
 import { AdminForm } from "@/components/admin/admin-form";
 import { UploadField } from "@/components/admin/upload-field";
 import { Button, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
-import { PARTNER_TIER_LABELS } from "@/lib/options";
+import { PARTNER_REACH_LABELS, PARTNER_TIER_LABELS } from "@/lib/options";
 
 export type PartnerValues = {
   id?: string;
   name: string;
   url: string;
   tier: string;
+  reach: string;
+  country: string;
   caption: string;
   logoKey: string;
   description: string;
@@ -41,6 +43,18 @@ export function PartnerForm({ values: v, editions }: { values: PartnerValues; ed
                   </option>
                 ))}
               </Select>
+            </Field>
+            <Field label="Where they are from" hint="Regional and international partners get their own section.">
+              <Select name="reach" defaultValue={v.reach}>
+                {Object.entries(PARTNER_REACH_LABELS).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Country" hint="e.g. South Africa, United Kingdom">
+              <Input name="country" defaultValue={v.country} />
             </Field>
             <Field label="Website" error={state.errors?.url}>
               <Input name="url" defaultValue={v.url} />

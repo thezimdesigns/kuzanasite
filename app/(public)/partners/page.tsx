@@ -39,7 +39,13 @@ export default async function PartnersPage({ searchParams }: PageProps<"/partner
   // Default: the coming edition once its partners are announced, otherwise the latest year with partners.
   const year = years.includes(asked) ? asked : next && years.includes(next.year) ? next.year : (years[0] ?? null);
   const partners = year ? all.filter((p) => p.editions.length === 0 || p.editions.some((e) => e.year === year)) : all;
+  // Regional and international partners get their own section, unless they convene, host or deliver the expo.
+  const isLead = (p: Partner) => LEAD.includes(p.tier);
   const lead = LEAD.flatMap((t) => partners.filter((p) => p.tier === t));
+  const local = partners.filter((p) => !isLead(p) && p.reach === "LOCAL");
+  const abroad = (["REGIONAL", "INTERNATIONAL"] as const)
+    .map((reach) => ({ reach, list: partners.filter((p) => !isLead(p) && p.reach === reach) }))
+    .filter((g) => g.list.length);
 
   return (
     <>
@@ -81,7 +87,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/partner
         )}
 
         {REST.map(({ tier, title }) => {
-          const group = partners.filter((p) => p.tier === tier);
+          const group = local.filter((p) => p.tier === tier);
           if (!group.length) return null;
           return (
             <section key={tier} className="mt-12">
@@ -94,6 +100,30 @@ export default async function PartnersPage({ searchParams }: PageProps<"/partner
             </section>
           );
         })}
+
+        {abroad.length > 0 && (
+          <section className="mt-14 rounded-[var(--radius-card)] border border-line bg-cream p-5 sm:p-8" aria-labelledby="partners-abroad">
+            <h2 id="partners-abroad" className="text-xl font-extrabold text-green-900 sm:text-2xl">
+              Regional &amp; international partners
+            </h2>
+            <p className="mt-1.5 max-w-2xl text-pretty text-muted">Organisations from across Africa and beyond that work with KUZANA SCEEZ.</p>
+            <div className={cn("mt-7 grid gap-8", abroad.length > 1 && "lg:grid-cols-2 lg:gap-12")}>
+              {abroad.map(({ reach, list }) => (
+                <div key={reach}>
+                  <h3 className="border-b border-line pb-2 font-heading text-base font-bold text-green-900">
+                    {reach === "REGIONAL" ? "Regional" : "International"}
+                    <span className="ml-2 text-sm font-semibold text-muted tabular-nums">{list.length}</span>
+                  </h3>
+                  <ul className={cn("mt-2", abroad.length === 1 && "sm:grid sm:grid-cols-2 sm:gap-x-8")}>
+                    {list.map((p) => (
+                      <AbroadRow key={p.id} partner={p} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <p className="mt-14 border-t border-line pt-6 text-sm text-muted">
           Interested in partnering with a future KUZANA edition? Email{" "}
@@ -145,5 +175,41 @@ function PartnerCard({ partner: p, lead = false }: { partner: Partner; lead?: bo
         />
       </div>
     </article>
+  );
+}
+
+/** A compact row: logo, name, country and what they do, linking out when there's a website. */
+function AbroadRow({ partner: p }: { partner: Partner }) {
+  const logo = p.logoUrl ?? fileUrl(p.logoKey);
+  const body = (
+    <>
+      <span className="relative grid size-16 shrink-0 place-items-center rounded-[var(--radius-control)] border border-line bg-white p-1.5">
+        {logo ? (
+          <Image src={logo} alt="" fill sizes="64px" className="object-contain p-1.5" />
+        ) : (
+          <span className="font-heading text-lg font-bold text-green-900" aria-hidden>
+            {p.name.slice(0, 1)}
+          </span>
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="flex items-center gap-1 font-heading font-bold text-ink">
+          <span className="truncate">{p.name}</span>
+          {p.url && <ArrowUpRight className="size-4 shrink-0 text-green-800 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />}
+        </span>
+        <span className="block text-sm text-muted">{[p.country, p.caption ?? PARTNER_TIER_LABELS[p.tier]].filter(Boolean).join(", ")}</span>
+      </span>
+    </>
+  );
+  return (
+    <li className="border-b border-line/70 last:border-0">
+      {p.url ? (
+        <a href={p.url} target="_blank" rel="noopener" className="group -mx-2 flex items-center gap-4 rounded-[var(--radius-control)] px-2 py-3 transition-colors hover:bg-white/70">
+          {body}
+        </a>
+      ) : (
+        <div className="flex items-center gap-4 py-3">{body}</div>
+      )}
+    </li>
   );
 }

@@ -131,6 +131,13 @@ enum VideoCategory {
   PROMOTIONAL
 }
 
+/// Where a partner comes from: shown in their own section on the partners page when not local.
+enum PartnerReach {
+  LOCAL
+  REGIONAL
+  INTERNATIONAL
+}
+
 enum PartnerTier {
   HOST
   CONVENOR
@@ -662,6 +669,9 @@ model Partner {
   logoUrl     String?
   url         String?
   tier        PartnerTier @default(PARTNER)
+  reach       PartnerReach @default(LOCAL)
+  /// Country, mainly for regional and international partners.
+  country     String?
   caption     String?
   description String?
   facebook    String?

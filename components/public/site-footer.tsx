@@ -104,7 +104,18 @@ export async function SiteFooter() {
         >
           Nhimbe Trust
         </a>
-        .
+        <span className="mx-2 text-white/30" aria-hidden>
+          |
+        </span>
+        Technology Partner{" "}
+        <a
+          href="https://www.edwinhgraphics.com"
+          target="_blank"
+          rel="noopener"
+          className="font-semibold text-white underline decoration-white/30 underline-offset-2 transition-colors hover:decoration-gold-light"
+        >
+          EDWIN.H
+        </a>
       </div>
     </footer>
   );
