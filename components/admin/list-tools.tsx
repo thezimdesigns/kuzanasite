@@ -70,7 +70,18 @@ export function ListSummary({ list, total, noun = "items" }: { list: ListState; 
   return (
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
       <p>
-        {total === 0 ? `No ${noun}` : `Showing ${list.skip + 1}–${Math.min(list.skip + list.per, total)} of ${total}`}
+        {total === 0 ? (
+          `No ${noun}`
+        ) : list.skip >= total ? (
+          <>
+            There are only {total} {noun}.{" "}
+            <Link href={list.href({ page: null })} className="font-semibold text-green-800 underline underline-offset-2">
+              Back to the first page
+            </Link>
+          </>
+        ) : (
+          `Showing ${list.skip + 1}–${Math.min(list.skip + list.per, total)} of ${total}`
+        )}
         {list.filtered && (
           <>
             <span className="mx-1.5" aria-hidden>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -116,7 +117,18 @@ export default async function AdminEvents({ searchParams }: PageProps<"/admin/ev
           {events.length === 0 && (
             <tr>
               <td colSpan={6} className="py-8 text-center text-muted">
-                {list.filtered ? "No events match these filters." : "No events yet."}
+                {list.filtered ? (
+                  "No events match these filters."
+                ) : list.year ? (
+                  <>
+                    No events for {list.year} yet.{" "}
+                    <Link href={list.href({ year: "all" })} className="font-semibold text-green-800 underline underline-offset-2">
+                      Show every year
+                    </Link>
+                  </>
+                ) : (
+                  "No events yet."
+                )}
               </td>
             </tr>
           )}
