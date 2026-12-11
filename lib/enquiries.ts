@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { layout } from "@/lib/email/templates";
+import { layout, type EmailFooter } from "@/lib/email/templates";
 import { siteUrl } from "@/lib/site";
 import { formatDay, formatTime } from "@/lib/time";
 
@@ -41,7 +41,7 @@ function enquiryText(e: Enquiry, n: number) {
 }
 
 /** The consolidated message sent to an exhibitor: every enquiry with the visitor's contact details. */
-export function enquiryDigest(x: Exhibitor & { year: number }, enquiries: Enquiry[]) {
+export function enquiryDigest(x: Exhibitor & { year: number }, enquiries: Enquiry[], footer?: EmailFooter) {
   const count = enquiries.length === 1 ? "1 visitor" : `${enquiries.length} visitors`;
   const subject = `${enquiries.length === 1 ? "A visitor enquiry" : `${enquiries.length} visitor enquiries`} for ${x.name} from KUZANA SCEEZ ${x.year}`;
   const title = `Visitor enquiries for ${x.name}`;
@@ -52,6 +52,6 @@ export function enquiryDigest(x: Exhibitor & { year: number }, enquiries: Enquir
     `Thank you for exhibiting at KUZANA SCEEZ ${x.year}.`,
   ].join("\n\n");
   const profile = siteUrl(`/exhibitors/${x.slug}`);
-  const { html, text } = layout({ title, body, ctaUrl: profile, ctaLabel: "View your profile" });
+  const { html, text } = layout({ title, body, ctaUrl: profile, ctaLabel: "View your profile", footer });
   return { subject, html, text, plain: `${title}\n\n${body}` };
 }

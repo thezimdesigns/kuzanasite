@@ -3,10 +3,12 @@
 import { CreateEmailIdentityCommand, DeleteSuppressedDestinationCommand } from "@aws-sdk/client-sesv2";
 import { z } from "zod";
 import { adminFormAction, runAdmin } from "@/lib/admin-action";
+import { isKuzanaIdentity, isKuzanaRecipient, kuzanaDomains } from "@/lib/aws-ses";
 import { db } from "@/lib/db";
 import { EMAILS, type EmailKind } from "@/lib/email/catalog";
 import { activeProvider, sendEmail, sesClient, sesConfigured } from "@/lib/email/send";
-import { emailKey, getSendingSettings, SENDING_KEY, splitAddresses } from "@/lib/email/settings";
+import { emailFooter, emailKey, FOOTER_KEY, getSendingSettings, SENDING_KEY, splitAddresses } from "@/lib/email/settings";
+import { prepareFooterHtml } from "@/lib/email/footer";
 import { layout } from "@/lib/email/templates";
 import { checkbox, optionalEmail, optionalText, requiredText } from "@/lib/forms";
 
@@ -59,7 +61,8 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; message:
     if (!provider) return { ok: false, message: "No email provider is set up. Add the SES or Resend keys on the server." };
     const { html, text } = layout({
       title: "Test email",
-      body: `This is a test from the KUZANA website admin, sent by ${user.name} through ${provider === "ses" ? "Amazon SES" : "Resend"}.\n\nIf you can read this, email is working.`,
+      body: `This is a test from the KUZANA website admin, sent by ${user.name} through ${provider === "ses" ? "Amazon SES" : "Resend"}.\n\nIf you can read this, email is working. The footer below is the one visitors see.`,
+      footer: await emailFooter(),
     });
     const ok = await sendEmail({ kind: "test", to: address, subject: "KUZANA website: test email", html, text });
     return ok
@@ -72,6 +75,7 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; message:
 export async function removeSuppression(email: string): Promise<{ ok: boolean; message: string }> {
   return runAdmin("site", async () => {
     if (!sesConfigured()) return { ok: false, message: "SES isn't set up." };
+    if (!(await isKuzanaRecipient(email))) return { ok: false, message: "That address isn't one KUZANA has dealt with." };
     try {
       await sesClient().send(new DeleteSuppressedDestinationCommand({ EmailAddress: email }));
       return { ok: true, message: `${email} removed from the suppression list.` };
@@ -92,6 +96,8 @@ const domainSchema = z.object({
 /** Starts verification of a domain or address in SES; the DNS records then show in the list. */
 export const addSesIdentity = adminFormAction("site", domainSchema, async ({ identity }) => {
   if (!sesConfigured()) return { ok: false, message: "SES isn't set up." };
+  if (!isKuzanaIdentity(identity))
+    return { ok: false, message: `Only ${kuzanaDomains().join(", ")} (or an address on it) can be added here.`, errors: { identity: "Use a KUZANA domain or address." } };
   try {
     await sesClient().send(new CreateEmailIdentityCommand({ EmailIdentity: identity }));
   } catch (e) {
@@ -103,4 +109,17 @@ export const addSesIdentity = adminFormAction("site", domainSchema, async ({ ide
       ? `AWS has emailed ${identity} a verification link.`
       : `${identity} added. Add the three DKIM records shown below to the domain's DNS.`,
   };
+});
+
+const footerSchema = z.object({ enabled: checkbox, html: z.string().max(1_500_000).optional().nullable() });
+
+/**
+ * Saves the footer on emails to the public. The HTML is cleaned and any
+ * embedded images move to our storage; empty goes back to the website footer details.
+ */
+export const saveEmailFooter = adminFormAction("site", footerSchema, async ({ enabled, html }) => {
+  const prepared = html?.trim() ? await prepareFooterHtml(html) : "";
+  const value = JSON.stringify({ enabled: !!enabled, html: prepared });
+  await db.siteSetting.upsert({ where: { key: FOOTER_KEY }, create: { key: FOOTER_KEY, value }, update: { value } });
+  return { ok: true, message: prepared || !html?.trim() ? "Email footer saved." : "Nothing usable was left after cleaning, so the default footer is back." };
 });

@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { getSesOverview, type Section, type SesOverview } from "@/lib/aws-ses";
 import { EMAIL_BY_KIND, EMAILS, type EmailKind } from "@/lib/email/catalog";
 import { activeProvider, resendConfigured, sesConfigured } from "@/lib/email/send";
-import { getAllEmailOverrides, getSendingSettings, isEnabled, sentCounts } from "@/lib/email/settings";
+import { getAllEmailOverrides, getEmailFooterSettings, getSendingSettings, isEnabled, sentCounts } from "@/lib/email/settings";
+import { EmailFooterEditor } from "@/components/admin/email-footer-editor";
 import { requireAreaPage } from "@/lib/permissions";
 import { formatDate, formatTime } from "@/lib/time";
 import { AddIdentityForm, EmailSettingsForm, SendingForm, TestEmailForm, UnsuppressButton } from "@/components/admin/email-forms";
@@ -73,10 +74,23 @@ export default async function AdminEmail({ searchParams }: { searchParams: Promi
           </div>
         </div>
       )}
+      {tab === "sending" && <FooterPanel />}
       {tab === "emails" && <EmailsTab teamInbox={settings.teamInbox} />}
       {tab === "log" && <LogTab status={sp.status} />}
       {tab === "aws" && <AwsTab fromAddress={settings.fromAddress} />}
     </AdminPage>
+  );
+}
+
+async function FooterPanel() {
+  const f = await getEmailFooterSettings();
+  return (
+    <Panel title="Footer on emails to the public" className="mt-6">
+      <p className="mb-4 text-sm text-muted">
+        Shown under confirmations, messages to visitors and enquiry emails to exhibitors. Team alerts don&apos;t get it. Visitor messages always end with an unsubscribe line.
+      </p>
+      <EmailFooterEditor html={f.html} enabled={f.enabled} isDefault={f.isDefault} />
+    </Panel>
   );
 }
 
@@ -186,28 +200,19 @@ async function AwsTab({ fromAddress }: { fromAddress: string }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted">
-        Region <strong>{o.region}</strong> · key {o.keyHint}. Read live from AWS each time this tab opens.
+        Region <strong>{o.region}</strong> · key {o.keyHint}. Read live from AWS each time this tab opens. Only KUZANA is shown ({o.domains.join(", ")}): other sites on the same
+        AWS account are left out.
       </p>
       <AccountPanel o={o} />
       <IdentitiesPanel o={o} fromAddress={fromAddress} />
       <StatsPanel o={o} />
       <SuppressionPanel o={o} />
-      <Panel title="Other SES resources">
-        <dl className="grid gap-4 text-sm sm:grid-cols-2">
-          {(
-            [
-              ["Configuration sets", o.configSets, (d: unknown) => (d as string[]).join(", ")],
-              ["Email templates", o.templates, (d: unknown) => (d as { name: string }[]).map((t) => t.name).join(", ")],
-              ["Contact lists", o.contactLists, (d: unknown) => (d as string[]).join(", ")],
-              ["Dedicated IP pools", o.ipPools, (d: unknown) => (d as string[]).join(", ")],
-            ] as const
-          ).map(([label, s, show]) => (
-            <div key={label}>
-              <dt className="font-semibold text-ink">{label}</dt>
-              <dd className="text-muted">{s.ok ? show(s.data) || "None" : <SectionError s={s} />}</dd>
-            </div>
-          ))}
-        </dl>
+      <Panel title="Configuration sets">
+        {o.configSets.ok ? (
+          <p className="text-sm text-muted">{o.configSets.data.join(", ") || "None for KUZANA."}</p>
+        ) : (
+          <SectionError s={o.configSets} />
+        )}
       </Panel>
     </div>
   );
@@ -231,11 +236,10 @@ function AccountPanel({ o }: { o: SesOverview }) {
             <Stat label="Production access" value={a.data.productionAccess ? "Yes" : "No (sandbox)"} />
             <Stat label="Sending" value={a.data.sendingEnabled ? "Enabled" : "Paused"} />
             <Stat label="Account status" value={a.data.enforcementStatus ?? "–"} />
-            <Stat label="Sent in last 24 h" value={`${n(a.data.sentLast24h)} of ${n(a.data.max24h)}`} />
-            <Stat label="Max per second" value={n(a.data.maxPerSecond)} />
+            <Stat label="KUZANA sent in last 24 h" value={n(a.data.kuzanaLast24h)} />
+            <Stat label="Daily limit (whole account)" value={n(a.data.max24h)} />
+            <Stat label="Max per second (whole account)" value={n(a.data.maxPerSecond)} />
             <Stat label="Auto-suppress on" value={a.data.suppressionReasons.join(", ").toLowerCase() || "–"} />
-            {a.data.details?.reviewStatus && <Stat label="Production request" value={a.data.details.reviewStatus} />}
-            {a.data.details?.website && <Stat label="Website on file" value={a.data.details.website} />}
           </dl>
         </div>
       )}
@@ -309,38 +313,34 @@ function IdentitiesPanel({ o, fromAddress }: { o: SesOverview; fromAddress: stri
 }
 
 function StatsPanel({ o }: { o: SesOverview }) {
-  const s = o.stats;
+  const s = o.sends;
   return (
-    <Panel title="Last 14 days">
+    <Panel title="KUZANA emails through SES, last 14 days">
       {!s.ok ? (
         <SectionError s={s} />
       ) : s.data.length === 0 ? (
-        <p className="text-sm text-muted">Nothing sent through SES in the last two weeks.</p>
+        <p className="text-sm text-muted">KUZANA has not sent anything through SES in the last two weeks.</p>
       ) : (
         <Table>
           <thead>
             <tr>
               <th>Day</th>
               <th>Sent</th>
-              <th>Bounces</th>
-              <th>Complaints</th>
-              <th>Rejected</th>
+              <th>Failed</th>
             </tr>
           </thead>
           <tbody>
             {s.data.map((d) => (
               <tr key={d.day}>
                 <td>{formatDate(new Date(`${d.day}T12:00:00Z`))}</td>
-                <td>{n(d.attempts)}</td>
-                <td className={d.bounces ? "text-danger" : undefined}>{n(d.bounces)}</td>
-                <td className={d.complaints ? "text-danger" : undefined}>{n(d.complaints)}</td>
-                <td>{n(d.rejects)}</td>
+                <td>{n(d.sent)}</td>
+                <td className={d.failed ? "text-danger" : undefined}>{n(d.failed)}</td>
               </tr>
             ))}
           </tbody>
         </Table>
       )}
-      <p className="mt-2 text-xs text-muted">AWS reviews accounts whose bounce rate passes 5% or complaint rate passes 0.1%.</p>
+      <p className="mt-2 text-xs text-muted">From the website&apos;s own email log. The Log tab has each email and why any failed.</p>
     </Panel>
   );
 }
@@ -349,7 +349,7 @@ function SuppressionPanel({ o }: { o: SesOverview }) {
   const s = o.suppressed;
   return (
     <Panel title="Suppression list">
-      <p className="mb-3 text-sm text-muted">Addresses SES will not email because they bounced or marked a message as spam.</p>
+      <p className="mb-3 text-sm text-muted">KUZANA contacts SES will not email because they bounced or marked a message as spam.</p>
       {!s.ok ? (
         <SectionError s={s} />
       ) : s.data.length === 0 ? (

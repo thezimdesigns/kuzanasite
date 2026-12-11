@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { enquiryDigest, pendingEnquiries } from "@/lib/enquiries";
 import { emailEnabled } from "@/lib/email/notify";
+import { emailFooter } from "@/lib/email/settings";
 import { requireCurrentEdition } from "@/lib/edition";
 import { checkbox, optionalEmail, optionalText, optionalUrl, phone, requiredText } from "@/lib/forms";
 import { ExhibitorMediaKind, ExhibitorStatus, PublishStatus } from "@/lib/generated/prisma/enums";
@@ -318,6 +319,7 @@ export async function emailEnquiries(exhibitorId?: string): Promise<{ ok: boolea
     if (!(await emailEnabled("exhibitor.enquiries")))
       return { ok: false, message: "Emails to exhibitors are switched off under Email. Copy the text or download the CSV instead." };
     const groups = await pendingEnquiries(exhibitorId);
+    const footer = await emailFooter();
     let sent = 0;
     const noEmail: string[] = [];
     const failed: string[] = [];
@@ -326,7 +328,7 @@ export async function emailEnquiries(exhibitorId?: string): Promise<{ ok: boolea
         noEmail.push(x.name);
         continue;
       }
-      const digest = enquiryDigest({ ...x, year: x.edition.year }, x.enquiries);
+      const digest = enquiryDigest({ ...x, year: x.edition.year }, x.enquiries, footer);
       if (!(await sendEmail({ kind: "exhibitor.enquiries", to: x.email, subject: digest.subject, html: digest.html, text: digest.text }))) {
         failed.push(x.name);
         continue;

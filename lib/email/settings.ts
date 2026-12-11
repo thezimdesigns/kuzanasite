@@ -89,3 +89,58 @@ export async function sentCounts(days = 30) {
   const rows = await db.emailLog.groupBy({ by: ["kind"], where: { createdAt: { gte: since }, status: "SENT" }, _count: true });
   return Object.fromEntries(rows.map((c) => [c.kind, c._count])) as Record<string, number>;
 }
+
+// ---------------------------------------------------------------------------
+// Footer on emails to the public (confirmations, messages, exhibitor digests)
+// ---------------------------------------------------------------------------
+
+export const FOOTER_KEY = "email.footer";
+/** html is sanitised, with images on our own storage, when it is saved. */
+export type EmailFooterSettings = { enabled: boolean; html: string };
+
+/** Built from the website footer details (admin → Footer) until staff design their own. */
+export async function defaultEmailFooterHtml() {
+  const { getFooter } = await import("@/lib/site-settings");
+  const { siteUrl } = await import("@/lib/site");
+  const f = (await getFooter()).settings;
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const a = (href: string, label = href) => `<a href="${esc(href)}">${esc(label)}</a>`;
+  const site = siteUrl("/").replace(/\/$/, "");
+  const contact = [f["footer.location"] && esc(f["footer.location"]), f["footer.email"] && a(`mailto:${f["footer.email"]}`, f["footer.email"]), f["footer.phone"] && esc(f["footer.phone"])]
+    .filter(Boolean)
+    .join(" · ");
+  const social = (
+    [
+      ["Facebook", f["footer.facebook"]],
+      ["Instagram", f["footer.instagram"]],
+      ["LinkedIn", f["footer.linkedin"]],
+      ["YouTube", f["footer.youtube"]],
+      ["X", f["footer.x"]],
+    ] as const
+  )
+    .filter(([, u]) => u)
+    .map(([l, u]) => a(u, l))
+    .join(" · ");
+  return [
+    `<p><strong>KUZANA SCEEZ</strong>${f["footer.tagline"] ? ` · ${esc(f["footer.tagline"])}` : ""}</p>`,
+    contact && `<p>${contact}</p>`,
+    `<p>${a(site, site.replace(/^https?:\/\//, ""))}${social ? ` · ${social}` : ""}</p>`,
+  ]
+    .filter(Boolean)
+    .join("");
+}
+
+export async function getEmailFooterSettings(): Promise<EmailFooterSettings & { isDefault: boolean }> {
+  const row = await db.siteSetting.findUnique({ where: { key: FOOTER_KEY } }).catch(() => null);
+  const saved = parse<EmailFooterSettings>(row?.value);
+  const html = saved.html?.trim();
+  return { enabled: saved.enabled !== false, html: html || (await defaultEmailFooterHtml()), isDefault: !html };
+}
+
+/** The footer for an email to the public, or undefined when switched off. */
+export async function emailFooter(): Promise<{ html: string; text: string } | undefined> {
+  const s = await getEmailFooterSettings();
+  if (!s.enabled || !s.html.trim()) return undefined;
+  const { htmlToText } = await import("@/lib/email/footer");
+  return { html: s.html, text: htmlToText(s.html) };
+}

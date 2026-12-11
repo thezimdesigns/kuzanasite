@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { emailEnabled } from "@/lib/email/notify";
+import { emailFooter } from "@/lib/email/settings";
 import { layout } from "@/lib/email/templates";
 import type { Channel } from "@/lib/generated/prisma/enums";
 import { VISITOR_INTERESTS, VISITOR_TYPES } from "@/lib/options";
@@ -159,6 +160,7 @@ export async function deliverMessage(messageId: string) {
     }
 
     if (message.channels.includes("EMAIL") && emails.length && (await emailEnabled("broadcast"))) {
+      const footer = await emailFooter();
       for (const [i, r] of emails.entries()) {
         const unsubscribeUrl = r.token ? siteUrl(`/unsubscribe/${r.token}`) : undefined;
         const { html, text } = layout({
@@ -167,6 +169,7 @@ export async function deliverMessage(messageId: string) {
           ctaUrl: message.url ? (message.url.startsWith("/") ? siteUrl(message.url) : message.url) : null,
           ctaLabel: "Open on the KUZANA website",
           unsubscribeUrl,
+          footer,
         });
         const ok = await sendEmail({
           kind: "broadcast",

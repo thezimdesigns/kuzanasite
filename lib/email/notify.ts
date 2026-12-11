@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { EMAIL_BY_KIND, fillTemplate, type EmailKind } from "@/lib/email/catalog";
 import { emailConfigured, logSkipped, sendEmail, teamInbox } from "@/lib/email/send";
-import { getEmailOverride, isEnabled, resolveWording, splitAddresses } from "@/lib/email/settings";
+import { emailFooter, getEmailOverride, isEnabled, resolveWording, splitAddresses } from "@/lib/email/settings";
 import { layout } from "@/lib/email/templates";
 import { siteUrl } from "@/lib/site";
 
@@ -55,6 +55,7 @@ export function confirmToSender(opts: { kind: EmailKind; to: string | null | und
       body: fillTemplate(w.body, opts.vars),
       ctaUrl: opts.ctaPath && w.ctaLabel ? siteUrl(opts.ctaPath) : null,
       ctaLabel: w.ctaLabel,
+      footer: await emailFooter(),
     });
     await sendEmail({ kind: opts.kind, to, subject, html, text });
   });
