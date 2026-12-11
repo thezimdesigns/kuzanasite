@@ -6,6 +6,7 @@ import { adminFormAction, runAdmin } from "@/lib/admin-action";
 import { createClaimToken } from "@/lib/claim";
 import { diffExhibitor, logExhibitorChange } from "@/lib/exhibitor-changes";
 import { db } from "@/lib/db";
+import { keptKeys, preserveHistory } from "@/lib/edition-records";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { enquiryDigest, pendingEnquiries } from "@/lib/enquiries";
 import { emailEnabled } from "@/lib/email/notify";
@@ -123,6 +124,7 @@ export const updateExhibitor = adminFormAction(
   exhibitorSchema,
   async (d, user) => {
     const { id, media, yearIds, ...fields } = d;
+    await preserveHistory("exhibitor", id);
     // The record's own edition stays one of its years: the latest ticked one if it was unticked.
     const [current, years] = await Promise.all([
       db.exhibitor.findUniqueOrThrow({ where: { id } }),
@@ -135,7 +137,8 @@ export const updateExhibitor = adminFormAction(
     const logo = media.find((m) => m.kind === "LOGO");
     const after = { ...data, contactName: d.contactName ?? "", phone: d.phone ?? "", ...(logo && { logoKey: logo.key }) };
     const changes = diffExhibitor(current, after);
-    if (media.some((m) => m.kind !== "LOGO")) changes.push({ field: "media", label: "Photos and files", from: "", to: `${media.filter((m) => m.kind !== "LOGO").length} added` });
+    if (media.some((m) => m.kind !== "LOGO"))
+      changes.push({ field: "media", label: "Photos and files", from: "", to: `${media.filter((m) => m.kind !== "LOGO").length} added` });
     await db.exhibitor.update({
       where: { id },
       data: {
@@ -175,25 +178,33 @@ export async function deleteExhibitor(id: string) {
     const media = await db.exhibitorMedia.findMany({
       where: { exhibitorId: id },
     });
+    await preserveHistory("exhibitor", id);
     await db.exhibitor.delete({ where: { id } });
-    await Promise.all(media.map((m) => deleteObject(m.key)));
+    // Keep the logo when a past edition's record still shows it.
+    const kept = await keptKeys(media.map((m) => m.key));
+    await Promise.all(media.filter((m) => !kept.has(m.key)).map((m) => deleteObject(m.key)));
   });
   redirect("/admin/exhibitors");
 }
 
 export async function deleteExhibitorMedia(mediaId: string) {
   return runAdmin("exhibitors", async () => {
+    const media = await db.exhibitorMedia.findUniqueOrThrow({ where: { id: mediaId }, select: { exhibitorId: true } });
+    await preserveHistory("exhibitor", media.exhibitorId);
     const m = await db.exhibitorMedia.delete({ where: { id: mediaId } });
     await db.exhibitor.updateMany({
       where: { id: m.exhibitorId, logoKey: m.key },
       data: { logoKey: null },
     });
-    await deleteObject(m.key);
+    if (!(await keptKeys([m.key])).has(m.key)) await deleteObject(m.key);
   });
 }
 
 export async function setExhibitorLogo(exhibitorId: string, key: string) {
-  return runAdmin("exhibitors", () => db.exhibitor.update({ where: { id: exhibitorId }, data: { logoKey: key } }));
+  return runAdmin("exhibitors", async () => {
+    await preserveHistory("exhibitor", exhibitorId);
+    await db.exhibitor.update({ where: { id: exhibitorId }, data: { logoKey: key } });
+  });
 }
 
 /** "Request more information": creates a completion link to send by WhatsApp, SMS or email. */

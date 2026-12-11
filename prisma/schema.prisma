@@ -257,6 +257,27 @@ model Edition {
   exhibitedBy   Exhibitor[]            @relation("ExhibitorYears")
   news          NewsPost[]
   interests     InterestRegistration[]
+  records       EditionRecord[]
+}
+
+/// How a reusable record (exhibitor, partner, speaker, venue) looked at an
+/// edition, kept so later edits don't rewrite the archive. Not linked to the
+/// live record, so it survives if that record is deleted.
+model EditionRecord {
+  id        String   @id @default(cuid())
+  editionId String
+  edition   Edition  @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  /// exhibitor | partner | person | venue
+  kind      String
+  entityId  String
+  name      String
+  data      Json
+  /// "auto" when saved before the first edit after the expo, otherwise the staff member.
+  takenBy   String?
+  takenAt   DateTime @default(now())
+
+  @@unique([editionId, kind, entityId])
+  @@index([kind, entityId])
 }
 
 model Venue {

@@ -1,3 +1,7 @@
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { editionYears, readList, yearRange } from "@/lib/admin-list";
+import { INTEREST_TYPES, VISITOR_TYPES } from "@/lib/options";
+import { FilterSelect, ListFilters, ListSummary, Pager } from "@/components/admin/list-tools";
 import { Download } from "lucide-react";
 import { db } from "@/lib/db";
 import { can, requireStaff } from "@/lib/permissions";
@@ -11,7 +15,31 @@ export const metadata = { title: "Visitors" };
 export default async function AdminVisitors({ searchParams }: PageProps<"/admin/visitors">) {
   const user = await requireStaff();
   const canSeeContacts = can(user, "visitors");
-  const tab = (await searchParams).tab === "interest" ? "interest" : "visitors";
+  const sp = await searchParams;
+  const tab = sp.tab === "interest" ? "interest" : "visitors";
+  const list = readList("/admin/visitors", sp, {
+    keep: ["tab"],
+    filters: { tab: ["interest"], type: [...VISITOR_TYPES], interest: [...INTEREST_TYPES], email: ["yes", "no"] },
+  });
+  const { type, interest, email } = list.filter;
+  const search = (fields: string[]) => (list.q ? [{ OR: fields.map((f) => ({ [f]: { contains: list.q, mode: "insensitive" as const } })) }] : []);
+  // Visitors register for the expo of the year they sign up; interest is for the edition they chose (or the year it came in).
+  const visitorWhere: Prisma.VisitorWhereInput = {
+    AND: [
+      ...(list.year ? [{ createdAt: yearRange(list.year) }] : []),
+      ...search(["name", "email", "phone", "organisation"]),
+      ...(type ? [{ visitorType: type }] : []),
+      ...(email ? [{ emailConsent: email === "yes" }] : []),
+    ],
+  };
+  const interestWhere: Prisma.InterestRegistrationWhereInput = {
+    AND: [
+      ...(list.year ? [{ OR: [{ edition: { year: list.year } }, { editionId: null, createdAt: yearRange(list.year) }] }] : []),
+      ...search(["name", "email", "phone", "organisation"]),
+      ...(interest ? [{ interest }] : []),
+    ],
+  };
+  const years = await editionYears();
   const today = startOfDay(dateKey(new Date()));
 
   const [total, todayCount, emailOptIn, pushSubs, byInterest, byType, eventSubs, interestTotal] = await Promise.all([
@@ -33,15 +61,25 @@ export default async function AdminVisitors({ searchParams }: PageProps<"/admin/
     select: { id: true, title: true },
   });
 
-  const visitors = tab === "visitors" && canSeeContacts ? await db.visitor.findMany({ orderBy: { createdAt: "desc" }, take: 200 }) : [];
+  const visitors =
+    tab === "visitors" && canSeeContacts
+      ? await db.visitor.findMany({ where: visitorWhere, orderBy: { createdAt: "desc" }, skip: list.skip, take: list.per })
+      : [];
   const interests =
     tab === "interest" && canSeeContacts
       ? await db.interestRegistration.findMany({
+          where: interestWhere,
           orderBy: { createdAt: "desc" },
-          take: 200,
+          skip: list.skip,
+          take: list.per,
           include: { edition: { select: { year: true } } },
         })
       : [];
+  const listed = canSeeContacts
+    ? tab === "visitors"
+      ? await db.visitor.count({ where: visitorWhere })
+      : await db.interestRegistration.count({ where: interestWhere })
+    : 0;
 
   const stats = [
     ["Registered visitors", total],
@@ -135,6 +173,22 @@ export default async function AdminVisitors({ searchParams }: PageProps<"/admin/
               },
             ]}
           />
+          <ListFilters
+            list={list}
+            placeholder="Search name, email, phone or organisation"
+            years={years}
+            hidden={{ tab: tab === "interest" ? "interest" : undefined }}
+          >
+            {tab === "visitors" ? (
+              <>
+                <FilterSelect name="type" value={type} any="Any visitor type" options={Object.fromEntries(VISITOR_TYPES.map((t) => [t, t]))} />
+                <FilterSelect name="email" value={email} any="Email opt-in or not" options={{ yes: "Opted in to email", no: "Not opted in" }} />
+              </>
+            ) : (
+              <FilterSelect name="interest" value={interest} any="Any interest" options={Object.fromEntries(INTEREST_TYPES.map((t) => [t, t]))} />
+            )}
+          </ListFilters>
+          <ListSummary list={list} total={listed} noun={tab === "visitors" ? "visitors" : "registrations"} />
           {tab === "visitors" ? (
             <Table>
               <thead>
@@ -203,6 +257,7 @@ export default async function AdminVisitors({ searchParams }: PageProps<"/admin/
               </tbody>
             </Table>
           )}
+          <Pager list={list} total={listed} />
         </>
       ) : (
         <p className="text-sm text-muted">Contact details are only visible to programme editors and super admins.</p>

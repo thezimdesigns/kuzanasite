@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminFormAction, runAdmin } from "@/lib/admin-action";
 import { db } from "@/lib/db";
+import { preserveHistory } from "@/lib/edition-records";
 import { requireCurrentEdition } from "@/lib/edition";
 import { checkbox, optionalText, optionalUrl, requiredText } from "@/lib/forms";
 import { AnnouncementPriority, ParticipantRole, RoutePointKind, ProgrammeStatus, PublishStatus, SessionType } from "@/lib/generated/prisma/enums";
@@ -330,6 +331,7 @@ export const createPerson = adminFormAction("programme", personSchema, async (d)
 });
 
 export const updatePerson = adminFormAction("programme", personSchema.and(z.object({ id: z.string() })), async (d) => {
+  await preserveHistory("person", d.id);
   await db.person.update({
     where: { id: d.id },
     data: { ...personData(d), ...(d.slug && { slug: d.slug }) },
@@ -338,7 +340,10 @@ export const updatePerson = adminFormAction("programme", personSchema.and(z.obje
 });
 
 export async function deletePerson(id: string) {
-  await runAdmin("programme", () => db.person.delete({ where: { id } }));
+  await runAdmin("programme", async () => {
+    await preserveHistory("person", id);
+    await db.person.delete({ where: { id } });
+  });
   redirect("/admin/speakers");
 }
 
@@ -394,6 +399,7 @@ export const createVenue = adminFormAction("programme", venueSchema, async (d) =
 });
 
 export const updateVenue = adminFormAction("programme", venueSchema.and(z.object({ id: z.string() })), async (d) => {
+  await preserveHistory("venue", d.id);
   await db.venue.update({
     where: { id: d.id },
     data: {
@@ -406,7 +412,10 @@ export const updateVenue = adminFormAction("programme", venueSchema.and(z.object
 });
 
 export async function deleteVenue(id: string) {
-  await runAdmin("programme", () => db.venue.delete({ where: { id } }));
+  await runAdmin("programme", async () => {
+    await preserveHistory("venue", id);
+    await db.venue.delete({ where: { id } });
+  });
   redirect("/admin/venues");
 }
 

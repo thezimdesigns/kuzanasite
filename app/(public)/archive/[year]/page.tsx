@@ -15,6 +15,7 @@ import { StatsExplorer } from "@/components/public/stats-explorer";
 import { StoryCard } from "@/components/public/story-blocks";
 import { PartnerStrip } from "@/components/public/partner-strip";
 import { partnersOfEdition } from "@/lib/partners";
+import { recordsOf, type ExhibitorRecord, type PartnerRecord } from "@/lib/edition-records";
 import { BackLink, Section, SectionTitle } from "@/components/ui";
 
 const live = { publishStatus: { in: ["PUBLISHED" as const, "ARCHIVED" as const] } };
@@ -60,7 +61,7 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
   const exhibitorIds = edition.exhibitedBy.map((x) => x.id);
   const eventIds = edition.events.map((e) => e.id);
 
-  const [reports, stories, mentions, { next }, partners] = await Promise.all([
+  const [reports, stories, mentions, { next }, livePartners, exhibitorRecords, partnerRecords] = await Promise.all([
     getPublishedReports(undefined, edition),
     db.newsPost.findMany({
       where: {
@@ -86,7 +87,28 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
     }),
     getSiteState(),
     db.partner.findMany({ where: partnersOfEdition(edition.id), orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    recordsOf<ExhibitorRecord>(edition.id, "exhibitor"),
+    recordsOf<PartnerRecord>(edition.id, "partner"),
   ]);
+  // Show exhibitors and partners as they were that year, where a record was kept.
+  const exhibitors = edition.exhibitedBy.map((x) => {
+    const r = exhibitorRecords.get(x.id);
+    return r
+      ? {
+          ...x,
+          name: r.name,
+          hall: r.hall,
+          stand: r.stand,
+          description: r.description,
+          logoKey: r.logoKey,
+          category: r.category ? { ...x.category, name: r.category } : x.category,
+        }
+      : x;
+  });
+  const partners = livePartners.map((p) => {
+    const r = partnerRecords.get(p.id);
+    return r ? { ...p, name: r.name, caption: r.caption, description: r.description, url: r.url, logoKey: r.logoKey, logoUrl: r.logoUrl } : p;
+  });
 
   const days = [...reports].reverse().map((r) => ({
     key: r.key,
@@ -122,7 +144,7 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
             {(
               [
                 [edition.events.length, "events"],
-                [edition.exhibitedBy.length, "exhibitors"],
+                [exhibitors.length, "exhibitors"],
                 [speeches.length, "speeches"],
                 [edition.albums.length + edition.videos.length, "albums & videos"],
               ] as const
@@ -144,7 +166,7 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
               speeches.length > 0 && ["#speeches", "Speeches"],
               stories.length > 0 && ["#stories", "Stories"],
               mentions.length > 0 && ["#media", "In the media"],
-              edition.exhibitedBy.length > 0 && ["#exhibitors", "Exhibitors"],
+              exhibitors.length > 0 && ["#exhibitors", "Exhibitors"],
             ]
               .filter((x): x is [string, string] => !!x)
               .map(([href, label]) => (
@@ -258,7 +280,7 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
         </Section>
       )}
 
-      {edition.exhibitedBy.length > 0 && (
+      {exhibitors.length > 0 && (
         <Section id="exhibitors" className="border-t border-line">
           <SectionTitle
             action={
@@ -267,10 +289,10 @@ export default async function EditionReviewPage({ params }: PageProps<"/archive/
               </Link>
             }
           >
-            Exhibitors ({edition.exhibitedBy.length})
+            Exhibitors ({exhibitors.length})
           </SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {edition.exhibitedBy.slice(0, 9).map((x) => (
+            {exhibitors.slice(0, 9).map((x) => (
               <ExhibitorCard key={x.id} exhibitor={x} />
             ))}
           </div>

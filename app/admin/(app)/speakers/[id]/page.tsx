@@ -4,6 +4,7 @@ import { can, requireStaff } from "@/lib/permissions";
 import { deletePerson } from "@/app/admin/actions/programme";
 import { ActionButton } from "@/components/admin/admin-form";
 import { PersonForm } from "@/components/admin/person-form";
+import { PastRecords } from "@/components/admin/past-records";
 import { AdminPage, ReadOnlyNotice } from "@/components/admin/ui";
 
 export default async function AdminSpeaker({ params }: PageProps<"/admin/speakers/[id]">) {
@@ -32,6 +33,8 @@ export default async function AdminSpeaker({ params }: PageProps<"/admin/speaker
           publishStatus: p.publishStatus,
         }}
       />
+      <PastRecords kind="person" id={p.id} />
+
       {editable && (
         <div className="mt-8">
           <ActionButton

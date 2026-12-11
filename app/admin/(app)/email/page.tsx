@@ -1,3 +1,5 @@
+import { readList, yearRange } from "@/lib/admin-list";
+import { FilterSelect, ListFilters, ListSummary, Pager } from "@/components/admin/list-tools";
 import { db } from "@/lib/db";
 import { getSesOverview, type Section, type SesOverview } from "@/lib/aws-ses";
 import { EMAIL_BY_KIND, EMAILS, type EmailKind } from "@/lib/email/catalog";
@@ -76,7 +78,7 @@ export default async function AdminEmail({ searchParams }: { searchParams: Promi
       )}
       {tab === "sending" && <FooterPanel />}
       {tab === "emails" && <EmailsTab teamInbox={settings.teamInbox} />}
-      {tab === "log" && <LogTab status={sp.status} />}
+      {tab === "log" && <LogTab sp={sp} />}
       {tab === "aws" && <AwsTab fromAddress={settings.fromAddress} />}
     </AdminPage>
   );
@@ -87,7 +89,8 @@ async function FooterPanel() {
   return (
     <Panel title="Footer on emails to the public" className="mt-6">
       <p className="mb-4 text-sm text-muted">
-        Shown under confirmations, messages to visitors and enquiry emails to exhibitors. Team alerts don&apos;t get it. Visitor messages always end with an unsubscribe line.
+        Shown under confirmations, messages to visitors and enquiry emails to exhibitors. Team alerts don&apos;t get it. Visitor messages always end with an
+        unsubscribe line.
       </p>
       <EmailFooterEditor html={f.html} enabled={f.enabled} isDefault={f.isDefault} />
     </Panel>
@@ -132,23 +135,42 @@ async function EmailsTab({ teamInbox }: { teamInbox: string }) {
   );
 }
 
-async function LogTab({ status }: { status?: string }) {
-  const filter = status === "FAILED" || status === "SKIPPED" || status === "SENT" ? status : undefined;
-  const rows = await db.emailLog.findMany({ where: filter ? { status: filter } : {}, orderBy: { createdAt: "desc" }, take: 300 });
+async function LogTab({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+  const list = readList("/admin/email", sp, {
+    keep: ["tab", "status"],
+    filters: { tab: ["log"], status: ["SENT", "FAILED", "SKIPPED"], kind: EMAILS.map((e) => e.kind) },
+  });
+  const filter = list.filter.status as "SENT" | "FAILED" | "SKIPPED" | undefined;
+  const where = {
+    ...(filter && { status: filter }),
+    ...(list.filter.kind && { kind: list.filter.kind }),
+    ...(list.year && { createdAt: yearRange(list.year) }),
+    ...(list.q && { OR: [{ to: { contains: list.q, mode: "insensitive" as const } }, { subject: { contains: list.q, mode: "insensitive" as const } }] }),
+  };
+  const [total, rows] = await Promise.all([
+    db.emailLog.count({ where }),
+    db.emailLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: list.skip, take: list.per }),
+  ]);
+  const thisYear = new Date().getUTCFullYear();
+  const years = Array.from({ length: Math.max(1, thisYear - 2026 + 1) }, (_, i) => thisYear - i);
   const tone = { SENT: "green", FAILED: "red", SKIPPED: "neutral" } as const;
   return (
     <div className="space-y-3">
       <Tabs
         current={filter ?? "all"}
         tabs={[
-          { value: "all", label: "All", href: "/admin/email?tab=log" },
-          { value: "SENT", label: "Sent", href: "/admin/email?tab=log&status=SENT" },
-          { value: "FAILED", label: "Failed", href: "/admin/email?tab=log&status=FAILED" },
-          { value: "SKIPPED", label: "Switched off", href: "/admin/email?tab=log&status=SKIPPED" },
+          { value: "all", label: "All", href: list.href({ status: null }) },
+          { value: "SENT", label: "Sent", href: list.href({ status: "SENT" }) },
+          { value: "FAILED", label: "Failed", href: list.href({ status: "FAILED" }) },
+          { value: "SKIPPED", label: "Switched off", href: list.href({ status: "SKIPPED" }) },
         ]}
       />
+      <ListFilters list={list} placeholder="Search address or subject" years={years} hidden={{ tab: "log", status: filter }}>
+        <FilterSelect name="kind" value={list.filter.kind} any="Every email" options={Object.fromEntries(EMAILS.map((e) => [e.kind, e.label]))} />
+      </ListFilters>
+      <ListSummary list={list} total={total} noun="emails" />
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">No emails logged yet. The log starts with this update.</p>
+        <p className="text-sm text-muted">{list.filtered ? "No emails match these filters." : "No emails logged yet. The log starts with this update."}</p>
       ) : (
         <Table>
           <thead>
@@ -179,6 +201,7 @@ async function LogTab({ status }: { status?: string }) {
           </tbody>
         </Table>
       )}
+      <Pager list={list} total={total} />
     </div>
   );
 }
@@ -200,19 +223,15 @@ async function AwsTab({ fromAddress }: { fromAddress: string }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted">
-        Region <strong>{o.region}</strong> · key {o.keyHint}. Read live from AWS each time this tab opens. Only KUZANA is shown ({o.domains.join(", ")}): other sites on the same
-        AWS account are left out.
+        Region <strong>{o.region}</strong> · key {o.keyHint}. Read live from AWS each time this tab opens. Only KUZANA is shown ({o.domains.join(", ")}): other
+        sites on the same AWS account are left out.
       </p>
       <AccountPanel o={o} />
       <IdentitiesPanel o={o} fromAddress={fromAddress} />
       <StatsPanel o={o} />
       <SuppressionPanel o={o} />
       <Panel title="Configuration sets">
-        {o.configSets.ok ? (
-          <p className="text-sm text-muted">{o.configSets.data.join(", ") || "None for KUZANA."}</p>
-        ) : (
-          <SectionError s={o.configSets} />
-        )}
+        {o.configSets.ok ? <p className="text-sm text-muted">{o.configSets.data.join(", ") || "None for KUZANA."}</p> : <SectionError s={o.configSets} />}
       </Panel>
     </div>
   );
@@ -228,8 +247,8 @@ function AccountPanel({ o }: { o: SesOverview }) {
         <div className="space-y-4">
           {!a.data.productionAccess && (
             <Alert tone="orange">
-              This account is in the SES sandbox: it can only email verified addresses, at most 200 a day. Request production access in the AWS console (SES → Account dashboard) before
-              relying on it for visitors.
+              This account is in the SES sandbox: it can only email verified addresses, at most 200 a day. Request production access in the AWS console (SES →
+              Account dashboard) before relying on it for visitors.
             </Alert>
           )}
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
@@ -259,7 +278,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 function IdentitiesPanel({ o, fromAddress }: { o: SesOverview; fromAddress: string }) {
   const s = o.identities;
   const fromDomain = fromAddress.split("@")[1]?.toLowerCase();
-  const covered = s.ok && s.data.some((i) => i.status === "SUCCESS" && (i.name.toLowerCase() === fromAddress.toLowerCase() || i.name.toLowerCase() === fromDomain));
+  const covered =
+    s.ok && s.data.some((i) => i.status === "SUCCESS" && (i.name.toLowerCase() === fromAddress.toLowerCase() || i.name.toLowerCase() === fromDomain));
   return (
     <Panel title="Verified domains and addresses">
       {!s.ok ? (
@@ -268,7 +288,8 @@ function IdentitiesPanel({ o, fromAddress }: { o: SesOverview; fromAddress: stri
         <div className="space-y-4">
           {!covered && (
             <Alert tone="orange">
-              The sender address {fromAddress} is not verified in this SES account, so SES will refuse to send. Verify {fromDomain} below, or change the sender on the Sending tab.
+              The sender address {fromAddress} is not verified in this SES account, so SES will refuse to send. Verify {fromDomain} below, or change the sender
+              on the Sending tab.
             </Alert>
           )}
           {s.data.length === 0 && <p className="text-sm text-muted">No domains or addresses yet.</p>}

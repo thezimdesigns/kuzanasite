@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { can, requireStaff } from "@/lib/permissions";
 import { formatDate } from "@/lib/time";
-import { setCurrentEdition } from "@/app/admin/actions/site";
+import { saveEditionRecord, setCurrentEdition } from "@/app/admin/actions/site";
 import { ActionButton } from "@/components/admin/admin-form";
 import { EditionForm } from "@/components/admin/edition-form";
 import { AdminPage, Panel, Table } from "@/components/admin/ui";
@@ -19,13 +19,13 @@ export default async function AdminEditions() {
   const editions = await db.edition.findMany({
     orderBy: { year: "desc" },
     include: {
-      _count: { select: { events: true, exhibitors: true, albums: true } },
+      _count: { select: { events: true, exhibitedBy: true, albums: true, records: true } },
     },
   });
   return (
     <AdminPage
       title="Editions"
-      description="Each KUZANA year is an edition. New events, exhibitors and media go into the current edition; earlier ones stay in the archive."
+      description="Each KUZANA year is an edition. New events, exhibitors and media go into the current edition; earlier ones stay in the archive. Exhibitors, partners, speakers and venues are reused across years: after an expo, a record of how each one looked is kept (automatically before its first later edit, or all at once with Save the record), so the archive for that year never changes."
     >
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Panel title="What the public site shows now">
@@ -66,6 +66,7 @@ export default async function AdminEditions() {
               <th>Edition</th>
               <th>Dates</th>
               <th>Content</th>
+              <th>Archive record</th>
               <th />
             </tr>
           </thead>
@@ -79,7 +80,17 @@ export default async function AdminEditions() {
                   {formatDate(e.startDate)} – {formatDate(e.endDate)}
                 </td>
                 <td className="text-xs">
-                  {e._count.events} events · {e._count.exhibitors} exhibitors · {e._count.albums} albums
+                  {e._count.events} events · {e._count.exhibitedBy} exhibitors · {e._count.albums} albums
+                </td>
+                <td className="text-xs">
+                  {e._count.records > 0 ? `${e._count.records} saved` : e.endDate < new Date() ? "Not saved yet" : "After the expo"}
+                  {editable && e.endDate < new Date() && (
+                    <div className="mt-1">
+                      <ActionButton action={saveEditionRecord.bind(null, e.id)} variant="ghost">
+                        {e._count.records > 0 ? "Save the rest" : "Save the record"}
+                      </ActionButton>
+                    </div>
+                  )}
                 </td>
                 <td>
                   {editable && !e.isCurrent && (

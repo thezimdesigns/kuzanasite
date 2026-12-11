@@ -6,7 +6,11 @@ import { StoryInvite } from "@/components/admin/story-invite";
 import { StoryLightbox } from "@/components/public/lightbox";
 import { AdminPage, Panel, ReadOnlyNotice, Tabs } from "@/components/admin/ui";
 import { Badge } from "@/components/ui";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { db } from "@/lib/db";
+import { readList, yearRange } from "@/lib/admin-list";
+import { STORY_ROLES } from "@/lib/options";
+import { FilterSelect, ListFilters, ListSummary, Pager } from "@/components/admin/list-tools";
 import { getSiteState } from "@/lib/edition";
 import { fileUrl } from "@/lib/files";
 import { can, requireStaff } from "@/lib/permissions";
@@ -20,12 +24,32 @@ const STATUS_LABEL: Record<string, string> = { NEW: "New", DRAFTED: "Story draft
 export default async function AdminStories({ searchParams }: PageProps<"/admin/stories">) {
   const user = await requireStaff();
   const editable = can(user, "press");
-  const tab = (await searchParams).tab === "invite" ? "invite" : "inbox";
+  const sp = await searchParams;
+  const tab = sp.tab === "invite" ? "invite" : "inbox";
   const { past } = await getSiteState();
-  const [submissions, newCount] = await Promise.all([
+  const list = readList("/admin/stories", sp, { filters: { status: Object.keys(STATUS_LABEL), role: [...STORY_ROLES], back: ["yes"] } });
+  const { status, role, back } = list.filter;
+  const where: Prisma.StorySubmissionWhereInput = {
+    AND: [
+      // Stories come in after an expo, so a year means the year they were sent.
+      ...(list.year ? [{ createdAt: yearRange(list.year) }] : []),
+      ...(list.q
+        ? [{ OR: ["name", "organisation", "tookPart", "outcomes", "workingOn"].map((f) => ({ [f]: { contains: list.q, mode: "insensitive" as const } })) }]
+        : []),
+      ...(status ? [{ status }] : []),
+      ...(role ? [{ role }] : []),
+      ...(back ? [{ returning: { startsWith: "Yes" } }] : []),
+    ],
+  };
+  const thisYear = new Date().getUTCFullYear();
+  const years = Array.from({ length: Math.max(1, thisYear - 2025 + 1) }, (_, i) => thisYear - i);
+  const [total, submissions, newCount] = await Promise.all([
+    db.storySubmission.count({ where }),
     db.storySubmission.findMany({
+      where,
       orderBy: { createdAt: "desc" },
-      take: 200,
+      skip: list.skip,
+      take: list.per,
       include: { exhibitor: { select: { name: true, slug: true } }, person: { select: { name: true, slug: true } } },
     }),
     db.storySubmission.count({ where: { status: "NEW" } }),
@@ -51,7 +75,20 @@ export default async function AdminStories({ searchParams }: PageProps<"/admin/s
       />
       {tab === "inbox" ? (
         <div className="space-y-4">
-          {submissions.length === 0 && (
+          <div>
+            <ListFilters list={list} placeholder="Search names, organisations or stories" years={years}>
+              <FilterSelect name="status" value={status} any="Any status" options={STATUS_LABEL} />
+              <FilterSelect name="role" value={role} any="Anyone" options={Object.fromEntries(STORY_ROLES.map((r) => [r, r]))} />
+              <FilterSelect name="back" value={back} any="Coming back or not" options={{ yes: "Coming back next year" }} />
+            </ListFilters>
+            <ListSummary list={list} total={total} noun="stories" />
+          </div>
+          {submissions.length === 0 && list.filtered && (
+            <Panel>
+              <p className="text-sm text-muted">No stories match these filters.</p>
+            </Panel>
+          )}
+          {submissions.length === 0 && !list.filtered && (
             <Panel>
               <p className="text-sm text-muted">No stories yet. Use the Invite tab to send participants their personal link.</p>
             </Panel>
@@ -146,9 +183,14 @@ export default async function AdminStories({ searchParams }: PageProps<"/admin/s
               )}
             </Panel>
           ))}
+          <Pager list={list} total={total} />
         </div>
       ) : (
-        <InviteList pastId={past?.id ?? null} year={past?.year ?? null} submitted={submissions} />
+        <InviteList
+          pastId={past?.id ?? null}
+          year={past?.year ?? null}
+          submitted={await db.storySubmission.findMany({ select: { exhibitorId: true, personId: true } })}
+        />
       )}
     </AdminPage>
   );

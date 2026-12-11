@@ -4,6 +4,7 @@ import { can, requireStaff } from "@/lib/permissions";
 import { deleteVenue } from "@/app/admin/actions/programme";
 import { ActionButton } from "@/components/admin/admin-form";
 import { VenueForm } from "@/components/admin/venue-form";
+import { PastRecords } from "@/components/admin/past-records";
 import { AdminPage, ReadOnlyNotice } from "@/components/admin/ui";
 
 export default async function AdminVenue({ params }: PageProps<"/admin/venues/[id]">) {
@@ -35,6 +36,8 @@ export default async function AdminVenue({ params }: PageProps<"/admin/venues/[i
           sortOrder: v.sortOrder,
         }}
       />
+      <PastRecords kind="venue" id={v.id} />
+
       {editable && (
         <div className="mt-8">
           <ActionButton action={deleteVenue.bind(null, v.id)} variant="danger" confirm={`Delete ${v.name}? Events here will have no venue.`}>

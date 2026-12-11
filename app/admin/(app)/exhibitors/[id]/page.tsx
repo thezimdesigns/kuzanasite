@@ -10,6 +10,7 @@ import { deleteExhibitor, deleteExhibitorMedia, revokeCompletionLinks, setExhibi
 import { ActionButton } from "@/components/admin/admin-form";
 import { CompletionLink } from "@/components/admin/completion-link";
 import { ExhibitorEditForm } from "@/components/admin/exhibitor-edit-form";
+import { PastRecords } from "@/components/admin/past-records";
 import { AdminPage, Panel, ReadOnlyNotice } from "@/components/admin/ui";
 import { Badge } from "@/components/ui";
 import { StoryLightbox } from "@/components/public/lightbox";
@@ -80,8 +81,8 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
           <div className="mt-5 border-t border-line pt-4">
             <h3 className="mb-2 font-semibold">Request more information</h3>
             <p className="mb-3 text-sm text-muted">
-              Creates a private link (valid 14 days) the exhibitor can use to complete their profile without an account. Send it by WhatsApp, SMS or email. Exhibitors
-              with an email on their profile can also get a link themselves at{" "}
+              Creates a private link (valid 14 days) the exhibitor can use to complete their profile without an account. Send it by WhatsApp, SMS or email.
+              Exhibitors with an email on their profile can also get a link themselves at{" "}
               <Link href="/exhibitors/access" className="font-semibold text-green-800 underline" target="_blank">
                 /exhibitors/access
               </Link>
@@ -90,7 +91,8 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
             <CompletionLink exhibitorId={x.id} phone={x.whatsapp ?? x.phone} name={x.contactName} />
             {activeLinks.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">
-                {activeLinks.length} active link(s), last {activeLinks[0].createdById ? "created by staff" : `emailed to the exhibitor at ${activeLinks[0].sentTo}`} on{" "}
+                {activeLinks.length} active link(s), last{" "}
+                {activeLinks[0].createdById ? "created by staff" : `emailed to the exhibitor at ${activeLinks[0].sentTo}`} on{" "}
                 {formatDay(activeLinks[0].createdAt)}
                 {activeLinks[0].usedAt && ` · used ${formatDay(activeLinks[0].usedAt)}`}
                 <ActionButton action={revokeCompletionLinks.bind(null, x.id)} variant="ghost" confirm="Revoke all completion links for this exhibitor?">
@@ -213,6 +215,8 @@ export default async function AdminExhibitor({ params }: PageProps<"/admin/exhib
           </ol>
         )}
       </Panel>
+
+      <PastRecords kind="exhibitor" id={x.id} />
 
       {editable && (
         <div className="mt-8 border-t border-line pt-6">

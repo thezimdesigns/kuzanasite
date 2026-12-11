@@ -5,6 +5,8 @@ import { EmailAllEnquiries, ExhibitorEnquiryActions } from "@/components/admin/e
 import { AdminPage, Panel, RowLink } from "@/components/admin/ui";
 import { Alert, Badge, buttonClass } from "@/components/ui";
 import { db } from "@/lib/db";
+import { readList } from "@/lib/admin-list";
+import { FilterSelect, ListFilters } from "@/components/admin/list-tools";
 import { emailConfigured } from "@/lib/email/send";
 import { enquiryDigest } from "@/lib/enquiries";
 import { can, requireAreaPage } from "@/lib/permissions";
@@ -12,8 +14,9 @@ import { formatDay, formatTime } from "@/lib/time";
 
 export const metadata = { title: "Visitor enquiries" };
 
-export default async function AdminEnquiries() {
+export default async function AdminEnquiries({ searchParams }: PageProps<"/admin/enquiries">) {
   const user = await requireAreaPage("exhibitors");
+  const list = readList("/admin/enquiries", await searchParams, { filters: { show: ["waiting", "done"] } });
   const editable = can(user, "exhibitors");
   const canEmail = emailConfigured();
   const exhibitors = await db.exhibitor.findMany({
@@ -36,6 +39,14 @@ export default async function AdminEnquiries() {
   const pending = rows.reduce((n, x) => n + x.pending.length, 0);
   const waiting = rows.filter((x) => x.pending.length);
   const noEmail = waiting.filter((x) => !x.email).length;
+  const years = [...new Set(rows.flatMap((x) => x.enquiries.map((e) => e.createdAt.getUTCFullYear())))].sort((a, b) => b - a);
+  // What is listed: the totals and "Email all" above still cover every exhibitor.
+  const shown = rows
+    .map((x) => (list.year ? { ...x, enquiries: x.enquiries.filter((e) => e.createdAt.getUTCFullYear() === list.year) } : x))
+    .map((x) => ({ ...x, pending: x.enquiries.filter((e) => !e.forwardedAt) }))
+    .filter((x) => x.enquiries.length)
+    .filter((x) => !list.q || x.name.toLowerCase().includes(list.q.toLowerCase()))
+    .filter((x) => (list.filter.show === "waiting" ? x.pending.length : list.filter.show === "done" ? !x.pending.length : true));
 
   return (
     <AdminPage
@@ -73,6 +84,16 @@ export default async function AdminEnquiries() {
         ))}
       </dl>
 
+      {rows.length > 0 && (
+        <ListFilters list={list} placeholder="Search exhibitors" years={years}>
+          <FilterSelect name="show" value={list.filter.show} any="Every exhibitor" options={{ waiting: "Still to be passed on", done: "All passed on" }} />
+        </ListFilters>
+      )}
+      {rows.length > 0 && shown.length === 0 && (
+        <Panel>
+          <p className="text-sm text-muted">No exhibitors match these filters.</p>
+        </Panel>
+      )}
       {rows.length === 0 ? (
         <Panel>
           <p className="text-sm text-muted">
@@ -81,7 +102,7 @@ export default async function AdminEnquiries() {
         </Panel>
       ) : (
         <div className="space-y-4">
-          {rows.map((x) => (
+          {shown.map((x) => (
             <Panel
               key={x.id}
               title={

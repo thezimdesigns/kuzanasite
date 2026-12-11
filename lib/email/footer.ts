@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import sanitizeHtml from "sanitize-html";
 import { siteUrl } from "@/lib/site";
 import { putObject } from "@/lib/storage";
+import { checkFile } from "@/lib/uploads";
 
 /**
  * Email footer HTML, as staff paste or design it in admin → Email.
@@ -24,21 +25,55 @@ export async function prepareFooterHtml(input: string) {
     const [, mime, b64] = /^data:(image\/[a-z+]+);base64,([\s\S]+)$/i.exec(uri) ?? [];
     const ext = IMAGE_TYPES[mime?.toLowerCase() ?? ""];
     const buffer = b64 ? Buffer.from(b64.replace(/\s/g, ""), "base64") : null;
-    if (!ext || !buffer || buffer.length > MAX_IMAGE) {
+    // Pasted pictures get the same checks as uploads: real image content only, redrawn from pixels.
+    const image =
+      ext && buffer && buffer.length <= MAX_IMAGE
+        ? await checkFile(buffer, mime.toLowerCase(), { imagesOnly: true, extraImageTypes: ["image/gif"] }).catch(() => null)
+        : null;
+    if (!image) {
       html = html.split(uri).join("");
       continue;
     }
-    const key = `staff/email/footer-${createHash("sha256").update(buffer).digest("hex").slice(0, 16)}.${ext}`;
-    await putObject(key, buffer, mime.toLowerCase());
+    const key = `staff/email/footer-${createHash("sha256").update(image.buffer).digest("hex").slice(0, 16)}.${image.ext}`;
+    await putObject(key, image.buffer, image.mimeType);
     html = html.split(uri).join(siteUrl(`/files/${key}`));
   }
 
   // 2. Keep only what belongs in an email footer.
   const clean = sanitizeHtml(html, {
     allowedTags: [
-      "p", "br", "div", "span", "strong", "b", "em", "i", "u", "small", "sup", "sub", "hr",
-      "a", "img", "h1", "h2", "h3", "h4", "ul", "ol", "li", "blockquote",
-      "table", "thead", "tbody", "tfoot", "tr", "td", "th", "center", "font",
+      "p",
+      "br",
+      "div",
+      "span",
+      "strong",
+      "b",
+      "em",
+      "i",
+      "u",
+      "small",
+      "sup",
+      "sub",
+      "hr",
+      "a",
+      "img",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "ul",
+      "ol",
+      "li",
+      "blockquote",
+      "table",
+      "thead",
+      "tbody",
+      "tfoot",
+      "tr",
+      "td",
+      "th",
+      "center",
+      "font",
     ],
     allowedAttributes: {
       "*": ["style", "align", "valign", "width", "height", "bgcolor", "class", "dir"],
@@ -53,7 +88,10 @@ export async function prepareFooterHtml(input: string) {
     allowedSchemesByTag: { img: ["http", "https"] },
     allowProtocolRelative: false,
     transformTags: {
-      a: (tagName, attribs) => ({ tagName, attribs: { ...attribs, href: absolute(attribs.href), target: "_blank", rel: "noopener", style: attribs.style ?? "color:#00512D" } }),
+      a: (tagName, attribs) => ({
+        tagName,
+        attribs: { ...attribs, href: absolute(attribs.href), target: "_blank", rel: "noopener", style: attribs.style ?? "color:#00512D" },
+      }),
       img: (tagName, attribs) => ({ tagName, attribs: { ...attribs, src: absolute(attribs.src), alt: attribs.alt ?? "" } }),
     },
     exclusiveFilter: (frame) => frame.tag === "img" && !frame.attribs.src,
@@ -73,7 +111,9 @@ export function htmlToText(html: string) {
     html
       .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n")
-      .replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>(.*?)<\/a>/gi, (_, href: string, label: string) => (label.includes(href.replace(/^https?:\/\//, "")) ? label : `${label} (${href})`)),
+      .replace(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>(.*?)<\/a>/gi, (_, href: string, label: string) =>
+        label.includes(href.replace(/^https?:\/\//, "")) ? label : `${label} (${href})`,
+      ),
     { allowedTags: [], allowedAttributes: {} },
   )
     .replace(/&nbsp;/g, " ")

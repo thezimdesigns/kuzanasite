@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { adminFormAction, runAdmin } from "@/lib/admin-action";
 import { db } from "@/lib/db";
+import { keptKeys, preserveHistory, recordEdition } from "@/lib/edition-records";
 import { getSiteState, PHASE_PREVIEW_COOKIE, PORTAL_DEFAULT_URL, PORTAL_KEYS, requireCurrentEdition } from "@/lib/edition";
 import { checkbox, optionalEmail, optionalText, optionalUrl, requiredText } from "@/lib/forms";
 import { PartnerReach, PartnerTier, ProviderKind, PublishStatus, Role } from "@/lib/generated/prisma/enums";
@@ -58,6 +59,7 @@ export const updatePartner = adminFormAction(
   partnerSchema.and(z.object({ id: z.string() })),
   async (d) => {
     const { id, editionIds, ...data } = d;
+    await preserveHistory("partner", id);
     await db.partner.update({
       where: { id },
       data: {
@@ -82,8 +84,10 @@ export const updatePartner = adminFormAction(
 
 export async function deletePartner(id: string) {
   return runAdmin("site", async () => {
+    await preserveHistory("partner", id);
     const p = await db.partner.delete({ where: { id } });
-    if (p.logoKey) await deleteObject(p.logoKey);
+    // Keep the logo when a past edition's record still shows it.
+    if (p.logoKey && !(await keptKeys([p.logoKey])).has(p.logoKey)) await deleteObject(p.logoKey);
   });
 }
 
@@ -231,6 +235,11 @@ export async function setCurrentEdition(id: string) {
   return runAdmin("site", () =>
     db.$transaction([db.edition.updateMany({ data: { isCurrent: false } }), db.edition.update({ where: { id }, data: { isCurrent: true } })]),
   );
+}
+
+/** Keeps a record of how every exhibitor, partner, speaker and venue of an edition looks now (only those without one). */
+export async function saveEditionRecord(editionId: string) {
+  await runAdmin("site", (user) => recordEdition(editionId, user.name));
 }
 
 /** Lets staff see the site as it looks in event week or between editions (only in their own browser). */

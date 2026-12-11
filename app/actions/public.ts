@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClaimToken, findValidClaim } from "@/lib/claim";
 import { diffExhibitor, logExhibitorChange } from "@/lib/exhibitor-changes";
 import { db } from "@/lib/db";
+import { preserveHistory } from "@/lib/edition-records";
 import { getSiteState, requireCurrentEdition } from "@/lib/edition";
 import { exhibitorCodeValid } from "@/lib/exhibitor-access";
 import { checkbox, formToObject, invalid, optionalEmail, optionalText, optionalUrl, phone, requiredText, stringValues, type FormState } from "@/lib/forms";
@@ -347,6 +348,7 @@ export async function completeExhibitorProfile(_: FormState, fd: FormData): Prom
   const validCategory = categoryId && (await db.exhibitorCategory.findUnique({ where: { id: categoryId } }));
   const logo = media.find((m) => m.kind === "LOGO");
   const startOrder = claim.exhibitor.media.length;
+  await preserveHistory("exhibitor", claim.exhibitorId);
   const fields = {
     ...data,
     // Clear optional fields the exhibitor emptied.
@@ -419,7 +421,8 @@ export async function requestExhibitorAccess(_: FormState, fd: FormData): Promis
   const parsed = z.object({ email: optionalEmail }).safeParse({ email: fd.get("email") });
   if (!parsed.success) return invalid(parsed.error, fd);
   const email = parsed.data.email;
-  if (!email) return { ok: false, message: "Enter the email address you registered with.", errors: { email: "Enter your email address." }, values: stringValues(fd) };
+  if (!email)
+    return { ok: false, message: "Enter the email address you registered with.", errors: { email: "Enter your email address." }, values: stringValues(fd) };
 
   const done: FormState = {
     ok: true,

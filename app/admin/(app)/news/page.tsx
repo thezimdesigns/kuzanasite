@@ -1,5 +1,8 @@
 import { Plus } from "lucide-react";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { db } from "@/lib/db";
+import { editionYears, readList, yearRange } from "@/lib/admin-list";
+import { FilterSelect, ListFilters, ListSummary, Pager, PUBLISH_OPTIONS } from "@/components/admin/list-tools";
 import { fileUrl } from "@/lib/files";
 import { can, requireStaff } from "@/lib/permissions";
 import { formatDate } from "@/lib/time";
@@ -8,12 +11,41 @@ import { Badge, ButtonLink } from "@/components/ui";
 
 export const metadata = { title: "News" };
 
-export default async function AdminNews() {
+const KINDS = { UPDATE: "News updates", STORY: "Participant stories", INTERVIEW: "Interviews", series: "Series parts" };
+const SORTS = { newest: "Newest first", oldest: "Oldest first", title: "Headline A–Z", updated: "Recently edited" };
+
+export default async function AdminNews({ searchParams }: PageProps<"/admin/news">) {
   const user = await requireStaff();
-  const posts = await db.newsPost.findMany({
-    orderBy: { publishedAt: "desc" },
-    include: { series: { select: { title: true } } },
+  const list = readList("/admin/news", await searchParams, {
+    sorts: Object.keys(SORTS),
+    filters: { status: Object.keys(PUBLISH_OPTIONS), kind: Object.keys(KINDS), lead: ["yes"] },
   });
+  const { status, kind, lead } = list.filter;
+  const where: Prisma.NewsPostWhereInput = {
+    AND: [
+      // A post belongs to the year it is filed under, or else the year it was published.
+      ...(list.year ? [{ OR: [{ edition: { year: list.year } }, { editionId: null, publishedAt: yearRange(list.year) }] }] : []),
+      ...(list.q
+        ? [{ OR: [{ title: { contains: list.q, mode: "insensitive" as const } }, { excerpt: { contains: list.q, mode: "insensitive" as const } }] }]
+        : []),
+      ...(status ? [{ publishStatus: status as Prisma.EnumPublishStatusFilter["equals"] }] : []),
+      ...(kind === "series" ? [{ seriesId: { not: null } }] : kind ? [{ kind: kind as "UPDATE" | "STORY" | "INTERVIEW", seriesId: null }] : []),
+      ...(lead ? [{ featured: true }] : []),
+    ],
+  };
+  const orderBy: Prisma.NewsPostOrderByWithRelationInput =
+    list.sort === "oldest"
+      ? { publishedAt: "asc" }
+      : list.sort === "title"
+        ? { title: "asc" }
+        : list.sort === "updated"
+          ? { updatedAt: "desc" }
+          : { publishedAt: "desc" };
+  const [total, posts, years] = await Promise.all([
+    db.newsPost.count({ where }),
+    db.newsPost.findMany({ where, orderBy, skip: list.skip, take: list.per, include: { series: { select: { title: true } } } }),
+    editionYears(),
+  ]);
   return (
     <AdminPage
       title="News"
@@ -34,6 +66,12 @@ export default async function AdminNews() {
         )
       }
     >
+      <ListFilters list={list} placeholder="Search headlines" years={years} sorts={SORTS}>
+        <FilterSelect name="kind" value={kind} any="Every kind" options={KINDS} />
+        <FilterSelect name="status" value={status} any="Any status" options={PUBLISH_OPTIONS} />
+        <FilterSelect name="lead" value={lead} any="Lead or not" options={{ yes: "Lead stories only" }} />
+      </ListFilters>
+      <ListSummary list={list} total={total} noun="posts" />
       <Table>
         <thead>
           <tr>
@@ -72,12 +110,13 @@ export default async function AdminNews() {
           {posts.length === 0 && (
             <tr>
               <td colSpan={4} className="py-8 text-center text-muted">
-                No stories yet.
+                {list.filtered ? "Nothing matches these filters." : "No stories yet."}
               </td>
             </tr>
           )}
         </tbody>
       </Table>
+      <Pager list={list} total={total} />
     </AdminPage>
   );
 }
