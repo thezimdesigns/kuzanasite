@@ -87,10 +87,10 @@ export default async function AdminEmail({ searchParams }: { searchParams: Promi
 async function FooterPanel() {
   const f = await getEmailFooterSettings();
   return (
-    <Panel title="Footer on emails to the public" className="mt-6">
+    <Panel title="Email footer" className="mt-6">
       <p className="mb-4 text-sm text-muted">
-        Shown under confirmations, messages to visitors and enquiry emails to exhibitors. Team alerts don&apos;t get it. Visitor messages always end with an
-        unsubscribe line.
+        Shown under every automatic email: confirmations, messages to visitors, enquiry emails to exhibitors and team alerts. Visitor messages always end with
+        an unsubscribe line.
       </p>
       <EmailFooterEditor html={f.html} enabled={f.enabled} isDefault={f.isDefault} />
     </Panel>
