@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { emailConfigured, sendEmail, teamInbox } from "@/lib/email/send";
-import { splitAddresses } from "@/lib/email/settings";
+import { emailFooter, splitAddresses } from "@/lib/email/settings";
 import { layout } from "@/lib/email/templates";
 import { siteUrl } from "@/lib/site";
 
@@ -84,6 +84,7 @@ export function forwardContactMessage(m: Forward, to: string[]) {
       body: `Sent to ${m.departmentName} from the KUZANA website. Reply to this email to answer ${m.name} directly.\n\n${details}\n\n${m.message}`,
       ctaUrl: siteUrl(`/admin/contact?open=${m.id}`),
       ctaLabel: "Open in admin",
+      footer: await emailFooter(),
     });
     for (const address of to) await sendEmail({ kind: "team.contact", to: address, subject: subject.slice(0, 180), html, text, replyTo: m.email });
   });

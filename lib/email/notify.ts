@@ -33,6 +33,7 @@ export function notifyTeam(opts: { kind: EmailKind; subject: string; intro: stri
       body: `${opts.intro}\n\n${rowsText(opts.rows)}`,
       ctaUrl: siteUrl(opts.adminPath),
       ctaLabel: "Open in admin",
+      footer: await emailFooter(),
     });
     for (const address of to) await sendEmail({ kind: opts.kind, to: address, subject, html, text, replyTo: opts.replyTo ?? undefined });
   });

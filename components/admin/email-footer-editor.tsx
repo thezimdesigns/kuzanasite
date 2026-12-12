@@ -42,7 +42,11 @@ export function EmailFooterEditor({ html: initial, enabled, isDefault }: { html:
     for (const file of files.filter((f) => f.type.startsWith("image/"))) {
       try {
         const src = await uploadImage(file);
-        editor.chain().focus().setImage({ src, alt: file.name.replace(/\.[^.]+$/, "") }).run();
+        editor
+          .chain()
+          .focus()
+          .setImage({ src, alt: file.name.replace(/\.[^.]+$/, "") })
+          .run();
       } catch (e) {
         setUploadError((e as Error).message);
       }
@@ -63,7 +67,10 @@ export function EmailFooterEditor({ html: initial, enabled, isDefault }: { html:
     ],
     content: initial,
     editorProps: {
-      attributes: { class: "email-footer-body min-h-28 text-sm leading-relaxed focus:outline-none [&_a]:text-green-800 [&_a]:underline [&_img]:inline-block [&_img]:max-w-full [&_p]:mb-2" },
+      attributes: {
+        class:
+          "email-footer-body min-h-28 text-sm leading-relaxed focus:outline-none [&_a]:text-green-800 [&_a]:underline [&_img]:inline-block [&_img]:max-w-full [&_p]:mb-2",
+      },
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])];
         // A pasted image file (screenshot, copied picture): upload it. Pasted HTML is handled normally.
@@ -112,9 +119,14 @@ export function EmailFooterEditor({ html: initial, enabled, isDefault }: { html:
       {(state, pending) => (
         <div className="space-y-4">
           <input type="hidden" name="html" value={html} />
-          <Checkbox name="enabled" checked={on} onChange={(e) => setOn(e.target.checked)} label="Add this footer to emails sent to visitors, exhibitors and people who fill in forms" />
+          <Checkbox
+            name="enabled"
+            checked={on}
+            onChange={(e) => setOn(e.target.checked)}
+            label="Add this footer to every automatic email: to visitors, exhibitors, people who fill in forms, and team alerts"
+          />
           {isDefault && (
-            <p className="text-xs text-muted">This is the default, built from the website footer details (admin → Footer). Edit it, or paste your own design.</p>
+            <p className="text-xs text-muted">This is the default KUZANA footer with the partner logos. Edit it in HTML mode, or paste your own design.</p>
           )}
 
           <div className="grid gap-4 xl:grid-cols-2">
@@ -160,8 +172,8 @@ export function EmailFooterEditor({ html: initial, enabled, isDefault }: { html:
                 />
               )}
               <p className="mt-1.5 text-xs text-muted">
-                Paste straight from Word, Outlook or a signature generator, or drop in an image. Pictures pasted inside HTML are moved to the website&apos;s storage when you save,
-                so they show in Gmail and Outlook. Use PNG or JPG: Outlook can&apos;t show WebP.
+                Paste straight from Word, Outlook or a signature generator, or drop in an image. Pictures pasted inside HTML are moved to the website&apos;s
+                storage when you save, so they show in Gmail and Outlook. Use PNG or JPG: Outlook can&apos;t show WebP.
               </p>
               {uploadError && <p className="mt-1 text-xs font-semibold text-danger">{uploadError}</p>}
             </div>
@@ -184,7 +196,7 @@ export function EmailFooterEditor({ html: initial, enabled, isDefault }: { html:
                 type="button"
                 variant="ghost"
                 onClick={() => {
-                  if (!confirm("Clear your footer? After saving, the default built from the website footer details is used again.")) return;
+                  if (!confirm("Clear your footer? After saving, the default KUZANA footer with the partner logos is used again.")) return;
                   setHtml("");
                   editor?.commands.setContent("");
                 }}

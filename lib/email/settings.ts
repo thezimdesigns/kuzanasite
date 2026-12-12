@@ -1,4 +1,5 @@
 import "server-only";
+import { BRAND_FOOTER_HTML, BRAND_FOOTER_TEXT } from "@/lib/email/brand-footer";
 import { db } from "@/lib/db";
 import { EMAIL_BY_KIND, type EmailKind } from "@/lib/email/catalog";
 
@@ -98,49 +99,19 @@ export const FOOTER_KEY = "email.footer";
 /** html is sanitised, with images on our own storage, when it is saved. */
 export type EmailFooterSettings = { enabled: boolean; html: string };
 
-/** Built from the website footer details (admin → Footer) until staff design their own. */
-export async function defaultEmailFooterHtml() {
-  const { getFooter } = await import("@/lib/site-settings");
-  const { siteUrl } = await import("@/lib/site");
-  const f = (await getFooter()).settings;
-  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const a = (href: string, label = href) => `<a href="${esc(href)}">${esc(label)}</a>`;
-  const site = siteUrl("/").replace(/\/$/, "");
-  const contact = [f["footer.location"] && esc(f["footer.location"]), f["footer.email"] && a(`mailto:${f["footer.email"]}`, f["footer.email"]), f["footer.phone"] && esc(f["footer.phone"])]
-    .filter(Boolean)
-    .join(" · ");
-  const social = (
-    [
-      ["Facebook", f["footer.facebook"]],
-      ["Instagram", f["footer.instagram"]],
-      ["LinkedIn", f["footer.linkedin"]],
-      ["YouTube", f["footer.youtube"]],
-      ["X", f["footer.x"]],
-    ] as const
-  )
-    .filter(([, u]) => u)
-    .map(([l, u]) => a(u, l))
-    .join(" · ");
-  return [
-    `<p><strong>KUZANA SCEEZ</strong>${f["footer.tagline"] ? ` · ${esc(f["footer.tagline"])}` : ""}</p>`,
-    contact && `<p>${contact}</p>`,
-    `<p>${a(site, site.replace(/^https?:\/\//, ""))}${social ? ` · ${social}` : ""}</p>`,
-  ]
-    .filter(Boolean)
-    .join("");
-}
-
 export async function getEmailFooterSettings(): Promise<EmailFooterSettings & { isDefault: boolean }> {
   const row = await db.siteSetting.findUnique({ where: { key: FOOTER_KEY } }).catch(() => null);
   const saved = parse<EmailFooterSettings>(row?.value);
   const html = saved.html?.trim();
-  return { enabled: saved.enabled !== false, html: html || (await defaultEmailFooterHtml()), isDefault: !html };
+  // Until staff design their own, every email carries the KUZANA logo footer.
+  return { enabled: saved.enabled !== false, html: html || BRAND_FOOTER_HTML, isDefault: !html };
 }
 
-/** The footer for an email to the public, or undefined when switched off. */
+/** The footer for an automatic email, or undefined when switched off. */
 export async function emailFooter(): Promise<{ html: string; text: string } | undefined> {
   const s = await getEmailFooterSettings();
   if (!s.enabled || !s.html.trim()) return undefined;
+  if (s.isDefault) return { html: BRAND_FOOTER_HTML, text: BRAND_FOOTER_TEXT };
   const { htmlToText } = await import("@/lib/email/footer");
   return { html: s.html, text: htmlToText(s.html) };
 }
