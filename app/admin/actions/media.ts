@@ -1,5 +1,6 @@
 "use server";
 
+import { syncPrivateFiles } from "@/lib/private-files";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminFormAction, runAdmin } from "@/lib/admin-action";
@@ -254,6 +255,7 @@ export const createDocument = adminFormAction("press", documentSchema, async (d,
       createdById: user.id,
     },
   });
+  await syncPrivateFiles("DOCUMENT", doc.id);
   redirect(`/admin/documents/${doc.id}?saved=1`);
 });
 
@@ -264,6 +266,7 @@ export const updateDocument = adminFormAction("press", documentSchema.and(z.obje
     data: { ...documentData(d), ...(d.slug && { slug: slugify(d.slug) }) },
   });
   if (d.file && old.key && old.key !== d.file.key) await deleteObject(old.key);
+  await syncPrivateFiles("DOCUMENT", d.id);
   return { ok: true, message: "Document saved." };
 });
 

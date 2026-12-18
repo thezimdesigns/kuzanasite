@@ -1,5 +1,6 @@
 "use server";
 
+import { syncPrivateFiles } from "@/lib/private-files";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminFormAction, runAdmin } from "@/lib/admin-action";
@@ -81,6 +82,7 @@ export const saveReport = adminFormAction("press", reportSchema, async (d, user)
   if (!old) {
     const slug = await uniqueSlug(d.slug || d.title, async (s) => !!(await db.report.findUnique({ where: { slug: s } })));
     const report = await db.report.create({ data: { ...data, slug, code: await newReportCode(), createdById: user.id } });
+    await syncPrivateFiles("REPORT", report.id);
     redirect(`/admin/reports/${report.id}?saved=1`);
   }
 
@@ -93,6 +95,7 @@ export const saveReport = adminFormAction("press", reportSchema, async (d, user)
   const newKey = "key" in data ? data.key : old.key;
   if (old.key && old.key !== newKey) await deleteObject(old.key).catch(() => null);
   if (old.coverKey && old.coverKey !== data.coverKey) await deleteObject(old.coverKey).catch(() => null);
+  await syncPrivateFiles("REPORT", old.id);
   return { ok: true, message: d.publishStatus === "PUBLISHED" ? "Report saved and published." : "Report saved." };
 });
 

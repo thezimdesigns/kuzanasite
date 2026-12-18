@@ -8,11 +8,13 @@ import { DOCUMENT_TYPE_LABELS } from "@/lib/options";
 import { formatDate } from "@/lib/time";
 import { Markdown } from "@/components/markdown";
 import { ShareButtons } from "@/components/public/share-buttons";
+import { PreviewBar } from "@/components/public/preview-bar";
+import { isStaffPreview, visibleStatuses } from "@/lib/preview";
 import { ButtonLink, PageHeader, Section } from "@/components/ui";
 
-async function getDoc(slug: string) {
+async function getDoc(slug: string, preview = false) {
   return db.document.findFirst({
-    where: { slug, publishStatus: { in: ["PUBLISHED", "ARCHIVED"] } },
+    where: { slug, ...visibleStatuses(preview) },
     include: { event: { select: { title: true, slug: true } } },
   });
 }
@@ -22,12 +24,13 @@ export async function generateMetadata({ params }: PageProps<"/media/documents/[
   return d ? { title: d.title, description: d.description ?? undefined } : {};
 }
 
-export default async function DocumentPage({ params }: PageProps<"/media/documents/[slug]">) {
-  const d = await getDoc((await params).slug);
+export default async function DocumentPage({ params, searchParams }: PageProps<"/media/documents/[slug]">) {
+  const d = await getDoc((await params).slug, await isStaffPreview(await searchParams));
   if (!d) notFound();
   const download = fileUrl(d.key, d.fileName);
   return (
     <>
+      <PreviewBar status={d.publishStatus} />
       <PageHeader
         back={{
           href: "/media",

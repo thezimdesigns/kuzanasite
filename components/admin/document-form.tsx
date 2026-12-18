@@ -60,10 +60,11 @@ export function DocumentForm({
               <Field label="Author / speaker">
                 <Input name="author" defaultValue={v.author} />
               </Field>
-              <Field label="Status">
+              <Field label="Status" hint="Private: hidden from the site, and its file is locked away. Share it with named people below.">
                 <Select name="publishStatus" defaultValue={v.publishStatus}>
                   <option value="PUBLISHED">Published</option>
                   <option value="DRAFT">Draft</option>
+                  <option value="PRIVATE">Private (link only)</option>
                   <option value="ARCHIVED">Archived</option>
                 </Select>
               </Field>

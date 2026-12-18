@@ -1,5 +1,6 @@
 "use server";
 
+import { syncPrivateFiles } from "@/lib/private-files";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminFormAction, runAdmin } from "@/lib/admin-action";
@@ -148,6 +149,7 @@ export const createNews = adminFormAction(
     });
     await setFeatured(post.id, d);
     await setImages(post.id, d.images);
+    await syncPrivateFiles("NEWS", post.id);
     redirect(`/admin/news/${post.id}?saved=1`);
   },
   NEWS_ARRAYS,
@@ -166,6 +168,7 @@ export const updateNews = adminFormAction(
     await setImages(d.id, d.images);
     if (old.coverKey && old.coverKey !== d.coverKey) await deleteObject(old.coverKey);
     if (old.pdfKey && (d.removePdf || (d.pdf && d.pdf.key !== old.pdfKey))) await deleteObject(old.pdfKey);
+    await syncPrivateFiles("NEWS", d.id);
     return { ok: true, message: "Story saved." };
   },
   NEWS_ARRAYS,

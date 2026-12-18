@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SharePanel } from "@/components/admin/share-panel";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
@@ -20,18 +21,20 @@ export default async function AdminReport({ params, searchParams }: PageProps<"/
   if (!r) notFound();
   const qr = await reportQr(r.code);
   const justCreated = (await searchParams).saved === "1";
-  const live = r.publishStatus !== "DRAFT";
+  const live = r.publishStatus === "PUBLISHED" || r.publishStatus === "ARCHIVED";
 
   return (
     <AdminPage
       title={r.title}
       back={{ href: "/admin/reports", label: "Reports" }}
       actions={
-        live && (
-          <Link href={`/reports/${r.slug}`} target="_blank" className="inline-flex items-center gap-1 text-sm font-semibold text-green-800 underline">
-            View public page <ExternalLink className="size-3.5" />
-          </Link>
-        )
+        <Link
+          href={`/reports/${r.slug}${r.publishStatus === "PUBLISHED" ? "" : "?preview=1"}`}
+          target="_blank"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-green-800 underline"
+        >
+          {live ? "View public page" : "Preview"} <ExternalLink className="size-3.5" />
+        </Link>
       }
     >
       {!editable && <ReadOnlyNotice />}
@@ -67,6 +70,7 @@ export default async function AdminReport({ params, searchParams }: PageProps<"/
           fileName: r.fileName ?? "",
         }}
       />
+      <SharePanel target="REPORT" targetId={r.id} back={`/admin/reports/${r.id}`} status={r.publishStatus} editable={editable} />
       {editable && (
         <div className="mt-8">
           <ActionButton

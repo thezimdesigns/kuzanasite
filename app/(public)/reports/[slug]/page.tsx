@@ -10,10 +10,12 @@ import { formatDate } from "@/lib/time";
 import { Markdown } from "@/components/markdown";
 import { ReportCover } from "@/components/public/report-cover";
 import { ShareButtons } from "@/components/public/share-buttons";
+import { PreviewBar } from "@/components/public/preview-bar";
+import { isStaffPreview } from "@/lib/preview";
 import { ButtonLink, PageHeader, Section, buttonClass, cn } from "@/components/ui";
 
-async function getReport(slug: string) {
-  return db.report.findFirst({ where: { slug, ...PUBLIC_REPORT }, include: { category: true } });
+async function getReport(slug: string, preview = false) {
+  return db.report.findFirst({ where: { slug, ...(preview ? {} : PUBLIC_REPORT) }, include: { category: true } });
 }
 
 export async function generateMetadata({ params }: PageProps<"/reports/[slug]">): Promise<Metadata> {
@@ -34,8 +36,8 @@ export async function generateMetadata({ params }: PageProps<"/reports/[slug]">)
   };
 }
 
-export default async function ReportPage({ params }: PageProps<"/reports/[slug]">) {
-  const r = await getReport((await params).slug);
+export default async function ReportPage({ params, searchParams }: PageProps<"/reports/[slug]">) {
+  const r = await getReport((await params).slug, await isStaffPreview(await searchParams));
   if (!r) notFound();
   const [related, qr] = await Promise.all([
     r.categoryId
@@ -66,6 +68,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[slug]"
 
   return (
     <>
+      <PreviewBar status={r.publishStatus} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <PageHeader
         back={r.category ? { href: `/reports?category=${r.category.slug}`, label: r.category.name } : { href: "/reports", label: "Reports" }}

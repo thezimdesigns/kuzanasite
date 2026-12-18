@@ -44,6 +44,15 @@ const nextConfig: NextConfig = {
         ],
       },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+      // Private links: never cached (Cloudflare bypasses private/no-store), never indexed, no referrer.
+      {
+        source: "/s/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
     ];
   },
 };

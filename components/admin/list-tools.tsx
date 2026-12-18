@@ -165,4 +165,4 @@ export function FilterSelect({ name, value, any, options }: { name: string; valu
   );
 }
 
-export const PUBLISH_OPTIONS = { PUBLISHED: "Published", DRAFT: "Draft", ARCHIVED: "Archived" };
+export const PUBLISH_OPTIONS = { PUBLISHED: "Published", DRAFT: "Draft", PRIVATE: "Private", ARCHIVED: "Archived" };

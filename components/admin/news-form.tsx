@@ -77,9 +77,10 @@ export function NewsForm({ values: v, options, readOnly = false }: { values: New
           <div className="space-y-6">
             <Panel title="Publishing">
               <div className="space-y-3">
-                <Field label="Status">
+                <Field label="Status" hint="Private: hidden from the site, and any PDF is locked away. Share it with named people from the story's page.">
                   <Select name="publishStatus" defaultValue={v.publishStatus}>
                     <option value="DRAFT">Draft (hidden)</option>
+                    <option value="PRIVATE">Private (link only)</option>
                     <option value="PUBLISHED">Published</option>
                     <option value="ARCHIVED">Archived</option>
                   </Select>

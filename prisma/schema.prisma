@@ -26,6 +26,8 @@ enum PublishStatus {
   DRAFT
   PUBLISHED
   ARCHIVED
+  /// Hidden from the site; only people sent a private link (/s/...) can open it.
+  PRIVATE
 }
 
 enum NewsKind {
@@ -1477,4 +1479,75 @@ model Report {
 
   @@index([publishStatus, publishedAt])
   @@index([categoryId])
+}
+
+// ---------------------------------------------------------------------------
+// Private links (/s/<token>): one recipient, a fresh emailed code every visit
+// ---------------------------------------------------------------------------
+
+enum ShareTarget {
+  NEWS
+  DOCUMENT
+  REPORT
+}
+
+enum ShareEvent {
+  CODE_SENT
+  CODE_WRONG
+  OPENED
+  FILE
+  REFUSED
+}
+
+/// A private link to one item, bound to the recipient's email: every visit needs a fresh emailed code.
+model ShareLink {
+  id             String        @id @default(cuid())
+  /// SHA-256 of the token in the link; the token itself is never stored.
+  tokenHash      String        @unique
+  target         ShareTarget
+  targetId       String
+  recipientName  String
+  recipientEmail String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  views          Int           @default(0)
+  lastViewedAt   DateTime?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  codes          ShareCode[]
+  access         ShareAccess[]
+
+  @@index([target, targetId])
+}
+
+/// A one-time code emailed for one visit: 10 minutes, single use, 5 tries. Stored as a keyed hash.
+model ShareCode {
+  id        String    @id @default(cuid())
+  linkId    String
+  link      ShareLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([linkId, createdAt])
+}
+
+/// Access log kept for patterns, not people: no IP address or full browser string is stored.
+model ShareAccess {
+  id            String     @id @default(cuid())
+  linkId        String
+  link          ShareLink  @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  at            DateTime   @default(now())
+  event         ShareEvent
+  /// Keyed hash of the visitor's network (IPv4 /24, IPv6 /48), with a key that changes every 30 days.
+  networkHash   String?
+  country       String?
+  deviceClass   String?
+  browserFamily String?
+  deleteAfter   DateTime
+
+  @@index([linkId, at])
+  @@index([deleteAfter])
 }

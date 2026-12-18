@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SharePanel } from "@/components/admin/share-panel";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
@@ -30,7 +31,11 @@ export default async function AdminDocument({ params }: PageProps<"/admin/docume
       title={d.title}
       back={{ href: "/admin/documents", label: "Documents" }}
       actions={
-        <Link href={`/media/documents/${d.slug}`} target="_blank" className="inline-flex items-center gap-1 text-sm font-semibold text-green-800 underline">
+        <Link
+          href={`/media/documents/${d.slug}${d.publishStatus === "PUBLISHED" ? "" : "?preview=1"}`}
+          target="_blank"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-green-800 underline"
+        >
           View public page <ExternalLink className="size-3.5" />
         </Link>
       }
@@ -60,6 +65,7 @@ export default async function AdminDocument({ params }: PageProps<"/admin/docume
           fileName: d.fileName ?? "",
         }}
       />
+      <SharePanel target="DOCUMENT" targetId={d.id} back={`/admin/documents/${d.id}`} status={d.publishStatus} editable={editable} />
       {editable && (
         <div className="mt-8">
           <ActionButton action={deleteDocument.bind(null, d.id)} variant="danger" confirm="Delete this document and its file?">

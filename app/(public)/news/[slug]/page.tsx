@@ -14,6 +14,8 @@ import { Markdown, storyImageOrder } from "@/components/markdown";
 import { StoryLightbox, type LightboxItem } from "@/components/public/lightbox";
 import { NewsRow } from "@/components/public/news-blocks";
 import { ShareButtons } from "@/components/public/share-buttons";
+import { PreviewBar } from "@/components/public/preview-bar";
+import { isStaffPreview } from "@/lib/preview";
 import { BackLink, Section } from "@/components/ui";
 
 export async function generateMetadata({ params }: PageProps<"/news/[slug]">): Promise<Metadata> {
@@ -28,8 +30,8 @@ export async function generateMetadata({ params }: PageProps<"/news/[slug]">): P
   };
 }
 
-export default async function NewsArticle({ params }: PageProps<"/news/[slug]">) {
-  const p = await getNewsPost((await params).slug);
+export default async function NewsArticle({ params, searchParams }: PageProps<"/news/[slug]">) {
+  const p = await getNewsPost((await params).slug, await isStaffPreview(await searchParams));
   if (!p) notFound();
   const cover = fileUrl(p.coverKey);
   const published = { publishStatus: "PUBLISHED" as const, publishedAt: { lte: new Date() } };
@@ -69,6 +71,7 @@ export default async function NewsArticle({ params }: PageProps<"/news/[slug]">)
 
   return (
     <article>
+      <PreviewBar status={p.publishStatus} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

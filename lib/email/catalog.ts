@@ -19,6 +19,8 @@ export type EmailKind =
   | "team.contact"
   | "confirm.contact"
   | "broadcast"
+  | "share.link"
+  | "share.code"
   | "test";
 
 export type EmailDef = {
@@ -167,6 +169,20 @@ export const EMAILS: EmailDef[] = [
     audience: "subscribers",
     description: "Email messages staff compose under Messages. Switching it off stops the email channel; web push still works.",
     toggle: true,
+  },
+  {
+    kind: "share.link",
+    label: "Private link",
+    audience: "sender",
+    description:
+      "Sent when staff share a draft or private news story, report or document with a named person. It can't be switched off, because the link only works through it.",
+  },
+  {
+    kind: "share.code",
+    label: "Private link code",
+    audience: "sender",
+    description:
+      "The one-time code someone asks for each time they open a private link. The code itself is never stored or shown in the email log. It can't be switched off.",
   },
   {
     kind: "test",

@@ -33,9 +33,10 @@ export async function getNews(take = 20, skip = 0, only?: "stories" | "updates")
   return { posts: list.slice(0, take), hasMore: list.length > take };
 }
 
-export async function getNewsPost(slug: string) {
+/** A story for its public page. `preview` (signed-in staff only) also finds drafts and private stories. */
+export async function getNewsPost(slug: string, preview = false) {
   return db.newsPost.findFirst({
-    where: { slug, publishStatus: { in: ["PUBLISHED", "ARCHIVED"] } },
+    where: { slug, ...(preview ? {} : { publishStatus: { in: ["PUBLISHED", "ARCHIVED"] } }) },
     include: {
       event: { select: { title: true, slug: true } },
       series: true,

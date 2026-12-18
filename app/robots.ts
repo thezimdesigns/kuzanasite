@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/site";
 
 /** Private or useless-to-index paths, kept out for every crawler. */
-const PRIVATE = ["/admin", "/api/", "/exhibitors/register", "/exhibitors/claim/", "/unsubscribe/", "/search", "/qa-screen/"];
+const PRIVATE = ["/admin", "/api/", "/exhibitors/register", "/exhibitors/claim/", "/unsubscribe/", "/search", "/qa-screen/", "/s/"];
 
 /**
  * AI assistants and AI search crawlers, explicitly welcome on public pages so

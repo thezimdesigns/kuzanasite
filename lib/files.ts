@@ -1,7 +1,8 @@
 /** Public URL for a stored object, served through the app at /files/... */
 export function fileUrl(key: string | null | undefined, downloadName?: string | null) {
   if (!key) return null;
-  const url = `/files/${key}`;
+  // Private files are only for signed-in staff (visitors with a private link get them through /s/<token>/file).
+  const url = key.startsWith("private/") ? `/admin/files/${key}` : `/files/${key}`;
   return downloadName ? `${url}?name=${encodeURIComponent(downloadName)}` : url;
 }
 

@@ -65,7 +65,11 @@ export function RowLink({ className, ...props }: ComponentProps<typeof Link>) {
 }
 
 export function PublishBadge({ status }: { status: PublishStatus }) {
-  return <Badge tone={status === "PUBLISHED" ? "green" : status === "DRAFT" ? "gold" : "neutral"}>{status.toLowerCase()}</Badge>;
+  return (
+    <Badge tone={status === "PUBLISHED" ? "green" : status === "DRAFT" ? "gold" : status === "PRIVATE" ? "orange" : "neutral"}>
+      {status === "PRIVATE" ? "private link" : status.toLowerCase()}
+    </Badge>
+  );
 }
 
 export function Tabs({ tabs, current }: { tabs: { href: string; label: string; count?: number; value: string }[]; current: string }) {

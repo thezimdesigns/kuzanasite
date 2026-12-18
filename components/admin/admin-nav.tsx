@@ -45,6 +45,7 @@ import {
   PanelLeftOpen,
   Contact,
   FileChartColumn,
+  LockKeyhole,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/components/ui";
@@ -63,6 +64,7 @@ const ICONS = {
   videos: Video,
   documents: Newspaper,
   reports: FileChartColumn,
+  privateLinks: LockKeyhole,
   feedback: MessageSquare,
   visitors: Users,
   messages: Send,
@@ -112,6 +114,7 @@ const GROUPS: { title: string; hrefs: string[] }[] = [
       "/admin/videos",
       "/admin/documents",
       "/admin/reports",
+      "/admin/private-links",
     ],
   },
   { title: "Audience", hrefs: ["/admin/feedback", "/admin/contact", "/admin/ratings", "/admin/visitors", "/admin/messages"] },

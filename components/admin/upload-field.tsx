@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { fileUrl } from "@/lib/files";
 import { FileText } from "lucide-react";
 import { Uploader, type UploadedFile } from "@/components/uploader";
 
@@ -51,9 +52,9 @@ export function UploadField({
         <div className="mb-2 flex items-center gap-3">
           {accept === "image" ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/files/${current}`} alt="" className="h-20 w-auto rounded border border-line bg-cream-dark object-contain" />
+            <img src={fileUrl(current)!} alt="" className="h-20 w-auto rounded border border-line bg-cream-dark object-contain" />
           ) : (
-            <a href={`/files/${current}`} target="_blank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-green-800 underline">
+            <a href={fileUrl(current)!} target="_blank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-green-800 underline">
               <FileText className="size-4" /> {currentName ?? "Current file"}
             </a>
           )}

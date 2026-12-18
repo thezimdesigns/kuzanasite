@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SharePanel } from "@/components/admin/share-panel";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
@@ -28,7 +29,11 @@ export default async function EditNews({ params }: PageProps<"/admin/news/[id]">
       title={p.title}
       back={{ href: "/admin/news", label: "News" }}
       actions={
-        <Link href={`/news/${p.slug}`} target="_blank" className="inline-flex items-center gap-1 text-sm font-semibold text-green-800 underline">
+        <Link
+          href={`/news/${p.slug}${p.publishStatus === "PUBLISHED" ? "" : "?preview=1"}`}
+          target="_blank"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-green-800 underline"
+        >
           View story <ExternalLink className="size-3.5" />
         </Link>
       }
@@ -75,6 +80,7 @@ export default async function EditNews({ params }: PageProps<"/admin/news/[id]">
           personIds: p.people.map((x) => x.personId),
         }}
       />
+      <SharePanel target="NEWS" targetId={p.id} back={`/admin/news/${p.id}`} status={p.publishStatus} editable={editable} />
       {editable && (
         <div className="mt-8">
           <ActionButton action={deleteNews.bind(null, p.id)} variant="danger" confirm="Delete this story permanently?">

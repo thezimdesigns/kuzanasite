@@ -125,6 +125,7 @@ export function ReportForm({
               <Field label="Status" hint="Publishing needs the PDF.">
                 <Select name="publishStatus" defaultValue={v.publishStatus}>
                   <option value="DRAFT">Draft: only staff can see it</option>
+                  <option value="PRIVATE">Private: only people you send a private link</option>
                   <option value="PUBLISHED">Published</option>
                   <option value="ARCHIVED">Archived: hidden from the list, link still works</option>
                 </Select>
