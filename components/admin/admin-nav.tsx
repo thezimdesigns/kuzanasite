@@ -44,6 +44,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Contact,
+  FileChartColumn,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/components/ui";
@@ -61,6 +62,7 @@ const ICONS = {
   galleries: Images,
   videos: Video,
   documents: Newspaper,
+  reports: FileChartColumn,
   feedback: MessageSquare,
   visitors: Users,
   messages: Send,
@@ -100,7 +102,17 @@ const GROUPS: { title: string; hrefs: string[] }[] = [
   { title: "Exhibitors", hrefs: ["/admin/exhibitors", "/admin/enquiries", "/admin/floor-plans"] },
   {
     title: "Stories & media",
-    hrefs: ["/admin/news", "/admin/stories", "/admin/series", "/admin/coverage", "/admin/stats", "/admin/galleries", "/admin/videos", "/admin/documents"],
+    hrefs: [
+      "/admin/news",
+      "/admin/stories",
+      "/admin/series",
+      "/admin/coverage",
+      "/admin/stats",
+      "/admin/galleries",
+      "/admin/videos",
+      "/admin/documents",
+      "/admin/reports",
+    ],
   },
   { title: "Audience", hrefs: ["/admin/feedback", "/admin/contact", "/admin/ratings", "/admin/visitors", "/admin/messages"] },
   { title: "Website", hrefs: [] },

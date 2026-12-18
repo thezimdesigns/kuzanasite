@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { PAGE_SIZES, type ListState } from "@/lib/admin-list";
+import type { ListState } from "@/lib/admin-list";
 import { AutoSubmitForm } from "@/components/admin/auto-submit";
 import { Input, Select, cn } from "@/components/ui";
 
@@ -38,7 +38,7 @@ export function ListFilters({
       role="search"
     >
       {Object.entries(hidden).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
-      {list.per !== 50 && <input type="hidden" name="per" value={list.per} />}
+      {list.per !== list.defaultPer && <input type="hidden" name="per" value={list.per} />}
       <Input name="q" defaultValue={list.q} placeholder={placeholder} type="search" aria-label="Search" />
       {years && (
         <Select name="year" defaultValue={list.year ? String(list.year) : allYearsValue} aria-label="Expo year">
@@ -93,13 +93,13 @@ export function ListSummary({ list, total, noun = "items" }: { list: ListState; 
           </>
         )}
       </p>
-      {total > PAGE_SIZES[0] && (
+      {total > list.sizes[0] && (
         <div className="flex items-center gap-1">
           <span>Rows</span>
-          {PAGE_SIZES.map((n) => (
+          {list.sizes.map((n) => (
             <Link
               key={n}
-              href={list.href({ per: n === 50 ? null : n })}
+              href={list.href({ per: n === list.defaultPer ? null : n })}
               aria-current={n === list.per ? "true" : undefined}
               className={cn(
                 "rounded-[var(--radius-control)] px-2 py-0.5 font-semibold tabular-nums",

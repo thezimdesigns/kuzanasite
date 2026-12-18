@@ -31,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/legal/cookies",
     "/contact",
     "/media/coverage",
+    "/reports",
     "/floor-plan",
     "/credits",
     "/stats",
@@ -87,6 +88,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...venues.map((e) => entry(`/venues/${e.slug}`, e.updatedAt)),
     ...albums.map((e) => entry(`/gallery/${e.slug}`, e.updatedAt)),
     ...docs.map((e) => entry(`/media/documents/${e.slug}`, e.updatedAt)),
+    ...(await db.report.findMany({ where: { publishStatus: "PUBLISHED" }, select: { slug: true, updatedAt: true } })).map((r) =>
+      entry(`/reports/${r.slug}`, r.updatedAt),
+    ),
     ...editions.map((e) => entry(`/archive/${e.year}`, e.updatedAt)),
     ...news.map((n) => entry(`/news/${n.slug}`, n.updatedAt)),
     ...routed.map((e) => entry(`/events/${e.slug}/route`, e.updatedAt)),

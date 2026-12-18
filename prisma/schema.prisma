@@ -1432,3 +1432,49 @@ model ContactMessage {
   @@index([status, createdAt])
   @@index([departmentId, createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// Reports: PDFs of past events, activities and meetings (/reports)
+// ---------------------------------------------------------------------------
+
+model ReportCategory {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  sortOrder   Int      @default(0)
+  reports     Report[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Report {
+  id            String          @id @default(cuid())
+  /// Permanent short code behind /r/<code>, the address in the report's QR code. Never changes.
+  code          String          @unique
+  title         String
+  slug          String          @unique
+  /// One or two sentences for search engines, link previews and the list.
+  intro         String
+  /// Markdown summary shown on the report page.
+  summary       String          @default("")
+  categoryId    String?
+  category      ReportCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  publishedAt   DateTime        @default(now())
+  /// When the event, activity or meeting took place.
+  heldOn        DateTime?
+  location      String?
+  coverKey      String?
+  key           String?
+  fileName      String?
+  mimeType      String?
+  size          Int?
+  downloads     Int             @default(0)
+  publishStatus PublishStatus   @default(DRAFT)
+  createdById   String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([publishStatus, publishedAt])
+  @@index([categoryId])
+}

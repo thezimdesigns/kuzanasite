@@ -88,6 +88,11 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Media centre",
         hint: "Press releases and kits",
       },
+      {
+        href: "/reports",
+        label: "Reports",
+        hint: "Events, activities and meetings",
+      },
     ],
   },
   {
@@ -159,6 +164,7 @@ function betweenNav({ next, past }: NavYears) {
           { href: "/news", label: "News", hint: "Updates and announcements" },
           { href: "/media/coverage", label: "In the media", hint: "What others are saying" },
           { href: "/media", label: "Media centre", hint: "Speeches, press releases and kits" },
+          { href: "/reports", label: "Reports", hint: "PDF reports of events, activities and meetings" },
         ],
       },
       {

@@ -33,6 +33,7 @@ import {
   UserPlus,
   Video,
   type LucideIcon,
+  FileChartColumn,
 } from "lucide-react";
 
 /**
@@ -59,6 +60,7 @@ const BY_PATH: Record<string, LucideIcon> = {
   "/videos": Video,
   "/media/coverage": Globe,
   "/media": FolderOpen,
+  "/reports": FileChartColumn,
   "/partners": Handshake,
   "/credits": Award,
   "/archive": History,

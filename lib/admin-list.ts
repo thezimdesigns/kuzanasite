@@ -23,6 +23,9 @@ export type ListState = {
   filtered: boolean;
   /** Link that clears search, year and filters but keeps the tab named in keep. */
   clearHref: string;
+  /** Rows-per-page choices offered, and the one used when ?per is absent. */
+  sizes: readonly number[];
+  defaultPer: number;
 };
 
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
@@ -42,12 +45,17 @@ export function readList(
     keep?: string[];
     /** Year used when none is in the URL; ?year=all then means every year. */
     defaultYear?: number | null;
+    /** Rows-per-page choices (public lists use smaller pages than admin). */
+    sizes?: readonly number[];
+    defaultPer?: number;
   } = {},
 ): ListState {
   const q = str(sp.q).slice(0, 100);
   const rawYear = str(sp.year);
   const year = /^\d{4}$/.test(rawYear) ? Number(rawYear) : rawYear === "all" ? null : (opts.defaultYear ?? null);
-  const per = PAGE_SIZES.find((n) => n === Number(sp.per)) ?? DEFAULT_PER;
+  const sizes = opts.sizes ?? PAGE_SIZES;
+  const defaultPer = opts.defaultPer ?? DEFAULT_PER;
+  const per = sizes.find((n) => n === Number(sp.per)) ?? defaultPer;
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const defaultSort = opts.defaultSort ?? opts.sorts?.[0] ?? "";
   const sort = opts.sorts?.find((s) => s === sp.sort) ?? defaultSort;
@@ -63,7 +71,7 @@ export function readList(
     ...(year && year !== opts.defaultYear && { year: String(year) }),
     ...(!year && opts.defaultYear && { year: "all" }),
     ...(sort !== defaultSort && { sort }),
-    ...(per !== DEFAULT_PER && { per: String(per) }),
+    ...(per !== defaultPer && { per: String(per) }),
     ...(page > 1 && { page: String(page) }),
   };
   const build = (params: Record<string, string>) => {
@@ -91,6 +99,8 @@ export function readList(
     sort,
     filter,
     href,
+    sizes,
+    defaultPer,
     filtered: !!(q || (year && year !== opts.defaultYear) || narrowing.length),
     clearHref: build(keep),
   };
